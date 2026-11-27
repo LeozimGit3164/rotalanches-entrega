@@ -267,6 +267,14 @@
     #statsPill > * { white-space: nowrap; }
   }
   @media (max-width: 460px) { #statsPill .sep, #statsPill > span:nth-child(n+2):not(:last-child) { display: none; } }
+  .profile-card { margin: 2px 18px 14px; border-radius: 18px; padding: 18px; color: #fff; position: relative; overflow: hidden;
+    background: radial-gradient(130% 100% at 0% 0%, #d61a33 0%, #a3101f 50%, #5d0912 100%); box-shadow: 0 16px 34px -16px rgba(140,10,25,.8); }
+  .profile-card::after { content: ''; position: absolute; right: -30px; bottom: -40px; width: 160px; height: 160px; border-radius: 50%; background: rgba(255,255,255,.06); }
+  .profile-card .script { font-family: var(--script); font-size: 28px; line-height: 1.05; }
+  .profile-avatar { width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; font-weight: 700; font-size: 12px; color: #fff; background: linear-gradient(180deg, var(--red-l), var(--red-d)); }
+  .stat3 { display: grid; grid-template-columns: repeat(3,1fr); gap: 8px; margin-top: 14px; position: relative; z-index: 1; }
+  .stat3 > div { background: rgba(0,0,0,.22); border-radius: 12px; padding: 8px 10px; } .stat3 b { display: block; font-size: 17px; }
+  .stat3 span { font-size: 11px; opacity: .8; }
   .brand-hero .script { font-family: var(--script); font-size: 30px; line-height: 1; margin-top: 8px; }
 </style>
 </head>
@@ -322,6 +330,9 @@
     <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1"/><circle cx="15" cy="6" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="17" cy="18" r="2"/></svg>
   </button>
   <div class="flex-1"></div>
+  <button class="rail-btn" data-a="panel" data-id="profile" data-tip="Perfil e conta" id="railProfile">
+    <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-7 8-7s8 3 8 7"/></svg>
+  </button>
   <button class="rail-btn" data-a="theme" data-tip="Tema claro / escuro" id="btnTheme"></button>
 </nav>
 
@@ -425,6 +436,12 @@
   </section>
 
   <!-- Ajustes -->
+  <!-- Perfil -->
+  <section class="view" data-view="profile">
+    <div class="phead"><div class="ptitle">Perfil</div></div>
+    <div class="scroll flex-1 pb-4" id="profileView"></div>
+  </section>
+
   <section class="view" data-view="settings">
     <div class="phead"><div class="ptitle">Ajustes</div></div>
     <div class="scroll flex-1">
@@ -1799,31 +1816,79 @@ window.ZR_CONFIG = {
 
     /* ============================ UI em Ajustes ============================ */
     mountUI() {
-      const host = document.querySelector('[data-view="settings"] .scroll');
-      const d = document.createElement('div');
-      d.innerHTML = `<div class="glabel">Loja e impressora</div><div class="group" id="cloudBox"></div>`;
-      host.prepend(d);
-      $('#cloudBox').addEventListener('click', e => {
-        const a = e.target.closest('[data-c]')?.dataset.c;
+      const el = $('#profileView');
+      el.addEventListener('click', async e => {
+        const a = e.target.closest('[data-c]')?.dataset.c; if (!a) return;
         if (a === 'login') this.askLogin();
-        if (a === 'logout') sb.auth.signOut().then(() => { localStorage.removeItem('zonalroute.v5'); localStorage.removeItem('zonalroute.v5.hist'); location.reload(); });
+        if (a === 'logout') this.app.modal.confirm('Sair da conta?', 'Este aparelho volta ao modo demonstração. Os pedidos e rotas continuam salvos na loja e nos outros aparelhos.', 'Sair', () =>
+          sb.auth.signOut().then(() => { ['zonalroute.v5', 'zonalroute.v5.hist', 'zonalroute.v5.ui'].forEach(k => localStorage.removeItem(k)); location.reload(); }));
         if (a === 'copy') navigator.clipboard.writeText(this.pairCode()).then(() => this.app.ui.toast('Código copiado — cole no leitor (opção 1)'), () => prompt('Código do leitor:', this.pairCode()));
+        if (a === 'copy-url') { const u = CFG.site || location.href.split('#')[0]; navigator.clipboard.writeText(u).then(() => this.app.ui.toast('Endereço do painel copiado'), () => prompt('Endereço do painel:', u)); }
+        if (a === 'save-name') {
+          const name = $('#pfName').value.trim(); if (!name) return;
+          await sb.from('stores').update({ name }).eq('id', this.store.id); this.store.name = name;
+          this.app.setStore(STORE.lat, STORE.lng, name); this.app.ui.toast('Nome da loja atualizado em todos os aparelhos'); this.renderBox();
+        }
+        if (a === 'save-pass') {
+          const p1 = $('#pfPass').value, m = $('#pfMsg');
+          if (p1.length < 6) { m.textContent = 'A senha precisa ter pelo menos 6 caracteres.'; return; }
+          m.textContent = '…'; const { error } = await sb.auth.updateUser({ password: p1 });
+          m.textContent = error ? error.message : 'Senha alterada ✓'; m.style.color = error ? 'var(--warn)' : 'var(--ok)'; if (!error) $('#pfPass').value = '';
+        }
       });
       this.renderBox();
     }
     renderBox() {
-      const el = $('#cloudBox'); if (!el) return;
-      if (!this.store) { el.innerHTML = `<div class="row"><span class="muted">Modo demonstração</span><button class="btn btn-accent btn-sm" data-c="login">Entrar</button></div>`; return; }
-      const s = this.store, seen = s.agent_seen_at ? (Date.now() - Date.parse(s.agent_seen_at)) / 1000 : Infinity;
-      const on = seen < 90, ago = seen === Infinity ? 'nunca conectou' : seen < 3600 ? `visto há ${Math.round(seen / 60)} min` : `visto ${new Date(s.agent_seen_at).toLocaleString('pt-BR')}`;
+      const el = $('#profileView'); if (!el) return;
+      if (document.activeElement && el.contains(document.activeElement) && document.activeElement.tagName === 'INPUT') return;   // não apaga o que está digitando
+      const rail = $('#railProfile');
+      if (!this.store) {
+        el.innerHTML = `<div class="profile-card"><svg width="54" height="60" style="position:relative;z-index:1"><use href="#rl-full"/></svg>
+            <div class="script mt-2" style="position:relative;z-index:1">Modo demonstração</div>
+            <div class="text-[12px] opacity-80 mt-1" style="position:relative;z-index:1">Pedidos e rotas de exemplo, só neste aparelho.</div></div>
+          <div class="px-[18px]"><button class="btn btn-red w-full" data-c="login">Entrar na loja</button></div>`;
+        return;
+      }
+      const s = this.store, st = this.app.store, seen = s.agent_seen_at ? (Date.now() - Date.parse(s.agent_seen_at)) / 1000 : Infinity;
+      const on = seen < 90, ago = seen === Infinity ? 'nunca conectou' : seen < 3600 ? `visto há ${Math.max(1, Math.round(seen / 60))} min` : `visto em ${new Date(s.agent_seen_at).toLocaleString('pt-BR')}`;
+      const ini = (this.email || '?').slice(0, 1).toUpperCase();
+      const led = Object.values(st.ledger.boys || {}), deliv = led.reduce((a, l) => a + (l.deliveries || 0), 0), trips = led.reduce((a, l) => a + (l.trips || 0), 0);
+      if (rail) rail.innerHTML = `<span class="profile-avatar">${H(ini)}</span>`;
       el.innerHTML = `
-        <div class="row"><div><div>${H(s.name)}</div><div class="text-[11.5px] muted">${H(this.email || '')}</div></div>
-          <span class="text-[12px]" style="color:${this.live ? 'var(--ok)' : 'var(--warn)'}">● ${this.live ? 'sincronizado' : 'reconectando…'}</span></div>
-        <div class="row"><div><div>Leitor da impressora</div><div class="text-[11.5px] muted">${on ? H(s.agent_printer || 'online') : ago}</div></div>
-          <span class="text-[12px]" style="color:${on ? 'var(--ok)' : 'var(--mut,#94a3b8)'}">${on ? '● online' : '○ offline'}</span></div>
-        <div class="row !block"><div class="text-[11.5px] muted mb-2">No PC do caixa: abra o <b>ZonalRouteAgente.exe</b> → opção <b>[1]</b> e cole este código → opção <b>[2]</b> e escolha a impressora da cozinha.</div>
-          <button class="btn btn-accent btn-sm w-full" data-c="copy">Copiar código do leitor</button></div>
-        <div class="row"><button class="text-[12.5px]" style="color:#e11d48" data-c="logout">Sair da conta</button></div>`;
+        <div class="profile-card">
+          <div class="flex items-center gap-3" style="position:relative;z-index:1">
+            <svg width="48" height="54" style="filter:drop-shadow(0 6px 10px rgba(0,0,0,.4))"><use href="#rl-full"/></svg>
+            <div class="min-w-0"><div class="script truncate">${H(s.name)}</div><div class="text-[12px] opacity-85 truncate">${H(this.email || '')}</div>
+              <div class="text-[11.5px] mt-1"><span style="color:${this.live ? '#86efac' : '#fde68a'}">●</span> ${this.live ? 'sincronizado ao vivo' : 'reconectando…'}</div></div>
+          </div>
+          <div class="stat3"><div><b class="num">${trips}</b><span>rotas hoje</span></div><div><b class="num">${deliv}</b><span>entregas</span></div><div><b class="num">${st.boys.length}</b><span>motoboys</span></div></div>
+        </div>
+
+        <div class="glabel">Loja</div>
+        <div class="group">
+          <div class="row !block"><label class="text-[12px] muted">Nome da loja</label>
+            <div class="flex gap-2 mt-1.5"><input id="pfName" class="inp" value="${H(s.name)}"><button class="btn btn-soft btn-sm !h-[34px]" data-c="save-name">Salvar</button></div></div>
+          <div class="row"><div class="min-w-0"><div>Painel pela internet</div><div class="text-[11.5px] muted truncate">${H((CFG.site || location.host || 'este arquivo').replace(/^https?:\/\//, ''))}</div></div>
+            <button class="btn btn-soft btn-sm" data-c="copy-url">Copiar</button></div>
+        </div>
+
+        <div class="glabel">Leitor da impressora</div>
+        <div class="group">
+          <div class="row"><div><div>${on ? H(s.agent_printer || 'Impressora') : 'Leitor'}</div><div class="text-[11.5px] muted">${on ? 'lendo as comandas da cozinha' : ago}</div></div>
+            <span class="pill ${on ? 'pill-ok' : ''}" style="${on ? '' : 'background:var(--chip);color:var(--muted)'}">${on ? '● online' : '○ offline'}</span></div>
+          <div class="row !block"><div class="text-[11.5px] muted mb-2">No PC do caixa: abra o <b>RotaLanches-Leitor.exe</b> → opção <b>[1]</b> e cole o código → opção <b>[2]</b> e escolha a impressora da cozinha.</div>
+            <button class="btn btn-accent btn-sm w-full" data-c="copy">Copiar código do leitor</button></div>
+        </div>
+
+        <div class="glabel">Conta</div>
+        <div class="group">
+          <div class="row !block"><label class="text-[12px] muted">Nova senha</label>
+            <div class="flex gap-2 mt-1.5"><input id="pfPass" class="inp" type="password" placeholder="mín. 6 caracteres" autocomplete="new-password"><button class="btn btn-soft btn-sm !h-[34px]" data-c="save-pass">Alterar</button></div>
+            <div id="pfMsg" class="text-[11.5px] mt-1.5"></div></div>
+          <div class="row"><div class="text-[11.5px] muted">Use este mesmo login no PC, tablet e celular — todos mostram as mesmas rotas.</div></div>
+        </div>
+        <div class="px-[18px] mt-1"><button class="btn w-full" style="background:transparent;color:var(--red);border:1px solid color-mix(in srgb, var(--red) 35%, transparent)" data-c="logout">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3M10 17l-5-5 5-5M5 12h11"/></svg>Sair da conta</button></div>`;
     }
     pairCode() { return btoa(unescape(encodeURIComponent(J({ url: `${CFG.url}/functions/v1/ingest`, token: this.store.agent_token, store: this.store.name })))); }
 
