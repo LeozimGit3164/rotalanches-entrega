@@ -877,7 +877,7 @@ class Modal {
     const stops = stopsOverride || this.stopsOf(b);
     if (!stops.length) return this.app.ui.toast('Sem paradas para enviar');
     const link = this.link = this.mapsLink(stops);
-    const msg = `🛵 Rota ${first(b.name)} — ${stops.length} entrega${stops.length > 1 ? 's' : ''}\n\n` + stops.map((o, i) => `${i + 1}. ${o.customer} — ${o.street}, ${o.bairro}`).join('\n') + `\n\nAbrir no mapa: ${link}`;
+    const msg = `🛵 Rota ${first(b.name)} — ${stops.length} entrega${stops.length > 1 ? 's' : ''}\n\n` + stops.map((o, i) => `${i + 1}. ${o.customer} — ${o.street}, ${o.bairro}`).join('\n') + `\n\n👉 Toque para abrir a rota: ${link}`;
     let qr = '';
     try { const q = qrcode(0, 'M'); q.addData(link); q.make(); qr = q.createSvgTag({ cellSize: 4, margin: 1, scalable: true }); } catch (e) { qr = '<div class="text-[12px] text-slate-500 p-6 text-center">QR indisponível</div>'; }
     this.show(`${this.head(`Enviar rota · ${esc(first(b.name))}`, `${stops.length} parada${stops.length > 1 ? 's' : ''} na melhor ordem`, `<span class="av" style="--c:${b.color}">${initials(b.name)}</span>`)}
@@ -934,7 +934,7 @@ class Modal {
     this.show(`${this.head(`${boys.length} rota${boys.length > 1 ? 's' : ''} confirmada${boys.length > 1 ? 's' : ''}`, 'Envie cada rota para o celular do motoboy')}
       <div class="space-y-2">${boys.map(b => {
         const stops = this.stopsOf(b), link = this.mapsLink(stops);
-        const msg = `🛵 Rota ${first(b.name)} — ${stops.length} entrega${stops.length > 1 ? 's' : ''}\n\n` + stops.map((o, i) => `${i + 1}. ${o.customer} — ${o.street}, ${o.bairro}`).join('\n') + `\n\nAbrir no mapa: ${link}`;
+        const msg = `🛵 Rota ${first(b.name)} — ${stops.length} entrega${stops.length > 1 ? 's' : ''}\n\n` + stops.map((o, i) => `${i + 1}. ${o.customer} — ${o.street}, ${o.bairro}`).join('\n') + `\n\n👉 Toque para abrir a rota: ${link}`;
         return `<div class="flex items-center gap-3 p-3 rounded-xl" style="background:var(--chip)">
           <span class="av" style="--c:${b.color}">${initials(b.name)}</span>
           <div class="flex-1 min-w-0"><div class="font-semibold truncate">${esc(b.name)}</div><div class="text-[11.5px] muted">${stops.length} parada${stops.length > 1 ? 's' : ''} · ${esc(b.region || '')}</div></div>
@@ -2098,14 +2098,14 @@ window.ZR_CONFIG = {
     async dispatch(b, seq, by) {
       const route = b.route; if (!route) return;
       await this.pushBoy(b);
-      const stops = seq.map((o, i) => ({ order_id: o.id, seq: i + 1, lat: o.lat, lng: o.lng, label: o.customer, external_id: o.code,
+      const stops = seq.map((o, i) => ({ order_id: /^[0-9a-f-]{36}$/.test(o.id) ? o.id : null, seq: i + 1, lat: o.lat, lng: o.lng, label: o.customer, external_id: o.code,
         address: `${o.street}${o.bairro ? ', ' + o.bairro : ''}`, phone: o.phone || null, payment: o.payment || null, total: o.value || null }));
       const ll = p => `${p.lat.toFixed(6)},${p.lng.toFixed(6)}`, home = { lat: STORE.lat, lng: STORE.lng }, pts = [...stops, home], maps = [];
       for (let i = 0, from = home; i < pts.length; i += 10) {
         const leg = pts.slice(i, i + 10), dest = leg.at(-1), way = leg.slice(0, -1).map(ll).join('|');
         maps.push(`https://www.google.com/maps/dir/?api=1&origin=${ll(from)}&destination=${ll(dest)}${way ? `&waypoints=${way}` : ''}&travelmode=two-wheeler`); from = dest;
       }
-      const { data, error } = await sb.rpc('panel_dispatch', { p_courier: b.id, p_orders: seq.map(o => o.id), p_stops: stops, p_maps: maps,
+      const { data, error } = await sb.rpc('panel_dispatch', { p_courier: b.id, p_orders: seq.map(o => o.id).filter(id => /^[0-9a-f-]{36}$/.test(id)), p_stops: stops, p_maps: maps,
         p_km: +(route.m?.km || 0).toFixed(2), p_min: Math.round(route.m?.backMin || 0) });
       if (error) return this.app.ui.toast('⚠️ Rota não registrada no servidor: ' + H(error.message));
       if (b.route === route) this.tagRoute(b, { id: data.batch_id, token: data.token });
@@ -2119,7 +2119,7 @@ window.ZR_CONFIG = {
       const live = () => self.store && !self.applying;
 
       const dispatchOrders = D.dispatchOrders.bind(D);
-      D.dispatchOrders = (b, seq, by) => { dispatchOrders(b, seq, by); if (live()) self.dispatch(b, seq, by); };
+      D.dispatchOrders = (b, seq, by) => { dispatchOrders(b, seq, by); if (live() && b.route) { const r = b.route; r.pending = self.dispatch(b, seq, by).finally(() => { r.pending = null; }); } };
 
       const back = D.back.bind(D);
       D.back = b => {
@@ -2143,9 +2143,35 @@ window.ZR_CONFIG = {
       S.save = () => { save(); if (live()) { clearTimeout(self.saveT); self.saveT = setTimeout(() => { S.boys.forEach(b => self.pushBoy(b)); self.pushConfig(); }, 700); } };
 
       const open = M.open.bind(M);
-      M.open = (boyId, stops, boyOverride) => { const b = boyOverride || S.boy(boyId); M._ponte = !stops && b?.route?.link; open(boyId, stops, boyOverride); M._ponte = null; };
+      M.open = (boyId, stops, boyOverride) => {
+        const b = boyOverride || S.boy(boyId), r = b?.route;
+        // rota sem link de GPS ainda (acabou de confirmar ou foi confirmada antes): gera e reabre com o link certo
+        if (self.store && r && !r.link && SITE) {
+          if (!r.pending) r.pending = self.dispatch(b, r.ids.map(id => S.order(id)).filter(Boolean), 'manual').finally(() => { r.pending = null; });
+          M.show(`<div class="text-center py-8"><svg width="54" height="60"><use href="#rl-mark"/></svg><div class="font-semibold mt-3">Gerando link com GPS…</div><div class="text-[12px] muted mt-1">só um instante</div></div>`);
+          r.pending.then(() => { if (r.link) M.open(boyId, null, boyOverride); else { M.close(); self.app.ui.toast('⚠️ Não foi possível gerar o link com GPS — confira a internet'); } });
+          return;
+        }
+        M._ponte = r?.link || null; open(boyId, r?.link ? null : stops, boyOverride);
+        if (M._ponte) {
+          const t = document.querySelector('#modalBox .grid .muted');
+          if (t) t.innerHTML = 'O motoboy aponta a câmera para o código (ou abre o link no WhatsApp): abre a <b>página da rota</b> com o botão <b>Iniciar no Google Maps</b> e o <b>GPS ao vivo</b> para a loja.';
+          const map = [...document.querySelectorAll('#modalBox a')].find(x => x.textContent.trim() === 'Abrir mapa'); if (map) map.textContent = 'Abrir página';
+        } else if (!self.store) {
+          const t = document.querySelector('#modalBox .grid .muted'); if (t) t.innerHTML += '<br><span style="color:var(--warn)">Entre na loja (Perfil) para enviar o link com GPS.</span>';
+        }
+        M._ponte = null;
+      };
       const mapsLink = M.mapsLink.bind(M);
-      M.mapsLink = st => M._ponte || mapsLink(st);
+      // qualquer link de rota (janela da rota, QR, WhatsApp, 'rotas confirmadas') = página com GPS quando existir
+      M.mapsLink = st => M._ponte || (self.store && st?.length && S.boys.find(x => x.route?.link && x.route.ids.includes(st[0].id))?.route.link) || mapsLink(st);
+      const sent = M.sent.bind(M);
+      M.sent = boys => {
+        const pend = boys.map(x => x.route?.pending).filter(Boolean);
+        if (!self.store || !pend.length) return sent(boys);
+        M.show(`<div class="text-center py-8"><svg width="54" height="60"><use href="#rl-mark"/></svg><div class="font-semibold mt-3">Gerando links com GPS…</div></div>`);
+        Promise.allSettled(pend).then(() => sent(boys));
+      };
     }
 
     /* ============================ GPS ao vivo ============================ */
