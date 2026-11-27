@@ -2158,13 +2158,14 @@ window.ZR_CONFIG = {
           if (t) t.innerHTML = 'O motoboy aponta a câmera para o código (ou abre o link no WhatsApp): abre a <b>página da rota</b> com o botão <b>Iniciar no Google Maps</b> e o <b>GPS ao vivo</b> para a loja.';
           const map = [...document.querySelectorAll('#modalBox a')].find(x => x.textContent.trim() === 'Abrir mapa'); if (map) map.textContent = 'Abrir página';
         } else if (!self.store) {
-          const t = document.querySelector('#modalBox .grid .muted'); if (t) t.innerHTML += '<br><span style="color:var(--warn)">Entre na loja (Perfil) para enviar o link com GPS.</span>';
+          const t = document.querySelector('#modalBox .grid .muted'); if (t) t.innerHTML = 'Modo demonstração: o código e o link abrem a <b>página do motoboy</b> com o botão do Google Maps. <span style="color:var(--warn)">O GPS ao vivo só funciona logado na loja (Perfil).</span>';
+          const map = [...document.querySelectorAll('#modalBox a')].find(x => x.textContent.trim() === 'Abrir mapa'); if (map) map.textContent = 'Abrir página';
         }
         M._ponte = null;
       };
       const mapsLink = M.mapsLink.bind(M);
       // qualquer link de rota (janela da rota, QR, WhatsApp, 'rotas confirmadas') = página com GPS quando existir
-      M.mapsLink = st => M._ponte || (self.store && st?.length && S.boys.find(x => x.route?.link && x.route.ids.includes(st[0].id))?.route.link) || mapsLink(st);
+      M.mapsLink = st => M._ponte || (self.store && st?.length && S.boys.find(x => x.route?.link && x.route.ids.includes(st[0].id))?.route.link) || (!self.store && SITE && st?.length ? self.demoLink(st, mapsLink(st)) : mapsLink(st));
       const sent = M.sent.bind(M);
       M.sent = boys => {
         const pend = boys.map(x => x.route?.pending).filter(Boolean);
@@ -2172,6 +2173,16 @@ window.ZR_CONFIG = {
         M.show(`<div class="text-center py-8"><svg width="54" height="60"><use href="#rl-mark"/></svg><div class="font-semibold mt-3">Gerando links com GPS…</div></div>`);
         Promise.allSettled(pend).then(() => sent(boys));
       };
+    }
+
+    /** Modo demonstração: link da Página Ponte com a rota embutida (abre a página e o Maps, sem GPS) */
+    demoLink(st, maps) {
+      const S = this.app.store, b = S.boys.find(x => (x.route?.ids || []).includes(st[0].id) || (x.bag || []).includes(st[0])) || {};
+      const km = b.route?.m?.km || 0, min = b.route?.m?.backMin || st.length * 6;
+      const d = { courier: { name: b.name || 'Motoboy', color: b.color }, store: { name: STORE.name, lat: STORE.lat, lng: STORE.lng },
+        km: +(+km).toFixed(1), minutes: Math.round(min), maps_urls: [maps.replace('travelmode=driving', 'travelmode=two-wheeler')],
+        stops: st.map((o, i) => ({ seq: i + 1, lat: +o.lat.toFixed(5), lng: +o.lng.toFixed(5), label: o.customer, external_id: o.code, address: `${o.street}${o.bairro ? ', ' + o.bairro : ''}`, total: o.value })) };
+      return `${SITE}/r/?d=${btoa(unescape(encodeURIComponent(J(d)))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')}`;
     }
 
     /* ============================ GPS ao vivo ============================ */

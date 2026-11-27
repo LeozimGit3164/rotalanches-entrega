@@ -85,6 +85,9 @@ window.ZR_CONFIG = {
   const KEY = C.anon || document.querySelector('meta[name="zr-supabase-anon"]').content;
   // Token: /r/{token} (reescrita do host) ou ?t={token}
   const TOKEN = new URLSearchParams(location.search).get('t') || location.pathname.split('/').filter(Boolean).pop();
+  // Link de TESTE (painel em modo demonstração): a rota vem dentro do próprio link (?d=...), sem servidor e sem GPS
+  const DEMO = (() => { const d = new URLSearchParams(location.search).get('d'); if (!d) return null;
+    try { return JSON.parse(decodeURIComponent(escape(atob(d.replace(/-/g, '+').replace(/_/g, '/'))))); } catch (e) { return null; } })();
   const $ = (s) => document.querySelector(s);
   const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const money = (v) => v != null ? 'R$ ' + Number(v).toFixed(2).replace('.', ',') : '';
@@ -169,11 +172,11 @@ window.ZR_CONFIG = {
   function onStart(urlIndex = 0) {
     startKeepAlive();                        // 1. áudio (precisa do gesto)
     requestWakeLock();                       // 2. tela acesa (precisa do gesto + página visível)
-    startGps();                              // 3. pede permissão e começa watchPosition
+    if (!DEMO) startGps();                   // 3. pede permissão e começa watchPosition
     const url = route.maps_urls[urlIndex];
     const w = window.open(url, '_blank');    // 4. abre o app Google Maps; esta aba continua viva por trás
     if (!w) location.href = url;             //    (pop-up bloqueado: abre na mesma aba)
-    rpc('start_route', { p_token: TOKEN }).catch(() => {});   // 5. pedidos → IN_TRANSIT
+    if (!DEMO) rpc('start_route', { p_token: TOKEN }).catch(() => {});   // 5. pedidos → IN_TRANSIT
     if (route.maps_urls.length > 1) $('.legs').classList.add('show');
   }
 
@@ -213,12 +216,15 @@ window.ZR_CONFIG = {
     document.querySelectorAll('[data-leg]').forEach((b) => b.addEventListener('click', () => onStart(+b.dataset.leg)));
     $('#back').addEventListener('click', async () => {
       if (!confirm('Confirmar que todas as entregas foram feitas e você voltou?')) return;
-      await rpc('finish_route_by_token', { p_token: TOKEN }).catch(() => alert('Sem internet. Tente de novo.'));
+      if (!DEMO) await rpc('finish_route_by_token', { p_token: TOKEN }).catch(() => alert('Sem internet. Tente de novo.'));
       finished();
     });
-    if (r.status === 'STARTED') startGps();      // reabriu a página no meio da rota (permissão já dada)
+    if (r.status === 'STARTED' && !DEMO) startGps();      // reabriu a página no meio da rota (permissão já dada)
+    if (DEMO) { const g = $('#gps'); if (g) { g.className = ''; g.querySelector('span').textContent = 'Modo teste — o GPS não é enviado para a loja'; }
+      $('.brand').insertAdjacentHTML('beforeend', '<div style="display:inline-block;margin-top:8px;padding:4px 10px;border-radius:99px;background:#fbbf2422;color:#fbbf24;font-size:12px;font-weight:700">ROTA DE TESTE</div>'); }
   }
 
+  if (DEMO) { route = { status: 'SENT', km: 0, minutes: 0, ...DEMO }; render(); return; }
   rpc('get_route', { p_token: TOKEN })
     .then((r) => { if (!r) throw 404; route = r; render(); })
     .catch(() => { $('#app').innerHTML = '<div class="card done"><b>🔗</b><h1>Rota não encontrada</h1><p class="mut">O link expirou ou foi digitado errado. Peça um novo à loja.</p></div>'; });
