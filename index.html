@@ -411,6 +411,47 @@
     .btn-sm { height: 34px; }
     .chip-move { width: 28px !important; height: 28px !important; }
   }
+
+  /* arrastar com o dedo */
+  [draggable="true"] { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+  body.touch-dragging, body.touch-dragging * { -webkit-user-select: none; user-select: none; }
+  body.touch-dragging .pcols, body.touch-dragging .scroll { scroll-snap-type: none !important; }
+  .touch-ghost { border-radius: 12px; }
+  .touch-ghost.zl { transform-origin: center; }
+
+  /* ====== abas do celular: grandes, com nome; o resto em "Mais" ====== */
+  .rail-more { display: none !important; }
+  #moreSheet { position: fixed; z-index: 1200; right: 8px; left: 8px; bottom: calc(76px + env(safe-area-inset-bottom)); border-radius: 20px; padding: 10px; }
+  .more-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+  .more-item { display: flex; flex-direction: column; align-items: center; gap: 7px; padding: 14px 4px 11px; border-radius: 14px; color: var(--text); font-size: 11.5px; font-weight: 600; background: var(--chip); }
+  .more-item svg { width: 24px; height: 24px; color: var(--muted); }
+  .more-item.on { background: linear-gradient(180deg, var(--red-l), var(--red) 55%, var(--red-d)); color: #fff; }
+  .more-item.on svg { color: #fff; }
+  .more-item .profile-avatar { width: 26px; height: 26px; }
+  @media (max-width: 640px) {
+    #rail { height: 66px !important; padding: 0 6px !important; }
+    #rail .rail-sec { display: none !important; }
+    #rail .rail-more { display: grid !important; }
+    #rail .rail-btn { flex: 1; width: auto !important; height: 54px !important; border-radius: 15px !important; display: flex !important; flex-direction: column; align-items: center; justify-content: center; gap: 3px; }
+    #rail .rail-btn svg { width: 23px !important; height: 23px !important; }
+    #rail .rail-btn.rail-sec { display: none !important; }
+    #rail .rail-btn::before { content: attr(data-label); order: 2; font-size: 10.5px; font-weight: 600; letter-spacing: -.01em; }
+    #rail .rail-badge { top: 4px; right: calc(50% - 22px); }
+    #rail .rail-more.open { background: rgba(255,255,255,.1); color: #fff; }
+    .panel, #planSheet { bottom: calc(82px + env(safe-area-inset-bottom)) !important; }
+    .leaflet-bottom { bottom: calc(78px + env(safe-area-inset-bottom)) !important; }
+    #toasts { bottom: calc(90px + env(safe-area-inset-bottom)) !important; }
+    #moreSheet { bottom: calc(82px + env(safe-area-inset-bottom)); }
+    /* barra de cima: logo + números distribuídos + botão */
+    .sp-brand .leading-none, .sp-store { display: none !important; }
+    .sp-brand { padding: 0 2px; }
+    .sp-group { flex: 1; align-items: center !important; padding: 0 !important; }
+    .sp-lbl { display: flex; flex-direction: column; align-items: center; gap: 2px; font-size: 10.5px; }
+    .sp-lbl b { font-size: 18px !important; line-height: 1; margin: 0 !important; }
+    .sp-cta > span.leading-none { display: block !important; }
+    .sp-cta-sub { display: none !important; }
+    .sp-cta { padding: 0 6px 0 12px !important; font-size: 12.5px !important; }
+  }
   .brand-hero .script { font-family: var(--script); font-size: 30px; line-height: 1; margin-top: 8px; }
 </style>
 </head>
@@ -446,31 +487,33 @@
 <!-- ======================== BARRA DE ÍCONES ======================== -->
 <nav id="rail" class="glass">
   <div class="rail-logo" title="Rota Lanches"><svg width="38" height="43"><use href="#rl-mark"/></svg></div>
-  <button class="rail-btn" data-a="panel" data-id="orders" data-tip="Pedidos">
+  <button class="rail-btn" data-label="Pedidos" data-a="panel" data-id="orders" data-tip="Pedidos">
     <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2h12v20l-3-2-3 2-3-2-3 2z"/><path d="M9 7h6M9 11h6M9 15h4"/></svg>
     <span class="rail-badge" id="badgeOrders" hidden></span>
   </button>
-  <button class="rail-btn" data-a="panel" data-id="boys" data-tip="Motoboys">
+  <button class="rail-btn" data-label="Motoboys" data-a="panel" data-id="boys" data-tip="Motoboys">
     <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="5.5" cy="17.5" r="3"/><circle cx="18.5" cy="17.5" r="3"/><path d="M8.5 17.5h6l2-5H11l-2-3H6M14 7h3l1.5 5.5"/></svg>
   </button>
-  <button class="rail-btn" data-a="panel" data-id="zones" data-tip="Raios de entrega">
+  <button class="rail-btn" data-label="Raios" data-a="panel" data-id="zones" data-tip="Raios de entrega">
     <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 12V3M12 12l7.8 4.5M12 12l-7.8 4.5"/></svg>
   </button>
-  <button class="rail-btn" data-a="panel" data-id="money" data-tip="Valores">
+  <button class="rail-btn rail-sec" data-label="Valores" data-a="panel" data-id="money" data-tip="Valores">
     <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="6" width="18" height="13" rx="3"/><path d="M3 10h18M16 15h2"/></svg>
   </button>
-  <button class="rail-btn" data-a="panel" data-id="history" data-tip="Histórico de rotas">
+  <button class="rail-btn" data-label="Histórico" data-a="panel" data-id="history" data-tip="Histórico de rotas">
     <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5M12 7v5l3 2"/></svg>
   </button>
-  <button class="rail-btn" data-a="panel" data-id="settings" data-tip="Ajustes">
+  <button class="rail-btn rail-sec" data-label="Ajustes" data-a="panel" data-id="settings" data-tip="Ajustes">
     <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1"/><circle cx="15" cy="6" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="17" cy="18" r="2"/></svg>
   </button>
   <div class="flex-1"></div>
-  <button class="rail-btn" data-a="panel" data-id="profile" data-tip="Perfil e conta" id="railProfile">
+  <button class="rail-btn rail-sec" data-label="Perfil" data-a="panel" data-id="profile" data-tip="Perfil e conta" id="railProfile">
     <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-7 8-7s8 3 8 7"/></svg>
   </button>
-  <button class="rail-btn" data-a="theme" data-tip="Tema claro / escuro" id="btnTheme"></button>
+  <button class="rail-btn rail-sec" data-label="Tema" data-a="theme" data-tip="Tema claro / escuro" id="btnTheme"></button>
+  <button class="rail-btn rail-more" data-label="Mais" id="railMore" aria-label="Mais opções"><svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg></button>
 </nav>
+<div id="moreSheet" class="glass" hidden></div>
 
 <!-- ======================== PAINEL ESQUERDO ======================== -->
 <aside id="panelLeft" class="panel glass">
@@ -1418,6 +1461,7 @@ class UI {
     $$('#panelLeft .view').forEach(v => v.classList.toggle('on', v.dataset.view === this.left));
     $('#panelRight').classList.toggle('off', !this.right || (!wide && !!this.left));
     $$('.rail-btn[data-a="panel"]').forEach(b => b.classList.toggle('active', b.dataset.id === 'boys' ? this.right : b.dataset.id === this.left));
+    $('#railMore')?.classList.toggle('active', ['money', 'settings', 'profile'].includes(this.left));
     const phone = innerWidth <= 640; document.body.classList.toggle('phone', phone);
     document.body.style.setProperty('--lp', (phone ? 0 : this.left ? (wide ? 420 : innerWidth) : 68) + 'px');
     document.body.style.setProperty('--rp', (this.right && wide ? 372 : 0) + 'px');
@@ -1732,6 +1776,7 @@ class UI {
     $('#zonesSub').textContent = free ? `${boys.filter(b => b.paint).length} de ${boys.length} zonas pintadas` : `${c.radiusKm} km dividido em ${boys.length} raio${boys.length === 1 ? '' : 's'}`;
     $('#radiusEditor').hidden = !this.radiusEdit; $('#radiusEditBtn').textContent = this.radiusEdit ? 'Pronto' : 'Editar';
     if ($('#zonesBody').contains(document.activeElement)) return;   // não atrapalha quem está digitando
+    if (document.body.classList.contains('zdragging')) return;          // nem quem está arrastando
     const count = b => b.status === 'store' ? b.bag.length + b.next.length : b.waiting.length;
     const km2 = z => z ? (turf.area(z) / 1e6).toFixed(1).replace('.', ',') + ' km²' : 'sem área';
     let html;
@@ -1823,6 +1868,89 @@ class UI {
 /* =============================================================================
  * App
  * ===========================================================================*/
+/* ============================================================================
+ * Arrastar com o dedo (celular/tablet): segura ~0,25 s → a peça levanta e segue
+ * o dedo → solta em cima do destino. Gera os mesmos eventos de arrastar do mouse
+ * (dragstart/dragover/drop/dragend), então o quadro de raios, as etiquetas do mapa
+ * e o kanban de pedidos funcionam igual no toque.
+ * ========================================================================== */
+(() => {
+  let src = null, ghost = null, dt = null, timer = null, start = null, active = false, last = null, over = null, offX = 0, offY = 0;
+  const fire = (el, type, x, y) => { if (!el) return null; const ev = new DragEvent(type, { bubbles: true, cancelable: true, clientX: x, clientY: y, dataTransfer: dt }); el.dispatchEvent(ev); return ev; };
+  const under = (x, y) => { if (ghost) ghost.style.display = 'none'; const el = document.elementFromPoint(x, y); if (ghost) ghost.style.display = ''; return el; };
+  const reset = () => { clearTimeout(timer); timer = null; if (ghost) ghost.remove(); ghost = null; src = null; active = false; over = null; document.body.classList.remove('touch-dragging'); };
+  function begin(x, y) {
+    try { dt = new DataTransfer(); } catch (e) { reset(); return; }
+    active = true; navigator.vibrate?.(18);
+    const r = src.getBoundingClientRect(); offX = x - r.left; offY = y - r.top;
+    ghost = src.cloneNode(true); ghost.removeAttribute('id');
+    Object.assign(ghost.style, { position: 'fixed', left: r.left + 'px', top: r.top + 'px', width: r.width + 'px', margin: 0, zIndex: 99999, pointerEvents: 'none',
+      transform: 'scale(1.06) rotate(-1.5deg)', boxShadow: '0 18px 40px -10px rgba(0,0,0,.45)', opacity: '.96', transition: 'transform .12s' });
+    if (src.classList.contains('zl')) Object.assign(ghost.style, { transform: 'scale(1.08)', width: 'auto' });
+    ghost.classList.add('touch-ghost'); document.body.appendChild(ghost); document.body.classList.add('touch-dragging');
+    fire(src, 'dragstart', x, y); move(x, y);
+    // dedo parado na borda: continua rolando o kanban / a lista
+    const tick = () => { if (!active) return; if (last) edgeScroll(last.x, last.y, true); requestAnimationFrame(tick); }; requestAnimationFrame(tick);
+  }
+  function edgeScroll(x, y, hold) {
+    const el = under(x, y); let moved = false;
+    const sc = el?.closest?.('.pcols') || document.querySelector('#planSheet:not(.off) .pcols');
+    if (sc && y > sc.getBoundingClientRect().top) { const r = sc.getBoundingClientRect(); if (x < r.left + 40) { sc.scrollLeft -= 9; moved = true; } else if (x > r.right - 40) { sc.scrollLeft += 9; moved = true; } }
+    const ls = el?.closest?.('.pcol-list, .scroll'); if (ls) { const r = ls.getBoundingClientRect(); if (y < r.top + 30) { ls.scrollTop -= 7; moved = true; } else if (y > r.bottom - 30) { ls.scrollTop += 7; moved = true; } }
+    if (moved && hold) fire(under(x, y), 'dragover', x, y);
+  }
+  function move(x, y) {
+    last = { x, y };
+    if (ghost) { ghost.style.left = (x - offX) + 'px'; ghost.style.top = (y - offY) + 'px'; }
+    const el = under(x, y);
+    if (el !== over) { over = el; }
+    fire(el, 'dragover', x, y);
+  }
+  window.addEventListener('touchstart', e => {   // captura na janela: chega antes do mapa
+    if (e.touches.length !== 1) return;
+    const t = e.target.closest?.('[draggable="true"]'); if (!t || e.target.closest('input, select, button:not([draggable])')) return;
+    src = t; start = { x: e.touches[0].clientX, y: e.touches[0].clientY };
+    // o painel pode se redesenhar no meio do gesto: ouvimos também no próprio elemento tocado (que continua recebendo os toques)
+    const tgt = e.target; if (!tgt._zrTouch) { tgt._zrTouch = 1; tgt.addEventListener('touchmove', onMove, { passive: false }); tgt.addEventListener('touchend', finish, { passive: false }); tgt.addEventListener('touchcancel', finish, { passive: false }); }
+    timer = setTimeout(() => { timer = null; if (src) begin(start.x, start.y); }, 230);
+  }, { passive: true, capture: true });
+  function onMove(e) {
+    if (!src || e._zr) return; e._zr = 1;
+    const p = e.touches[0];
+    if (!active) { if (Math.hypot(p.clientX - start.x, p.clientY - start.y) > 9) reset(); return; }   // mexeu antes: é rolagem
+    e.preventDefault(); move(p.clientX, p.clientY);
+  }
+  document.addEventListener('touchmove', onMove, { passive: false });
+  function finish(e) {
+    if (!src || e._zr) return; e._zr = 1;
+    if (!active) { reset(); return; }
+    e.preventDefault();
+    const p = last || start, el = under(p.x, p.y), ov = fire(el, 'dragover', p.x, p.y);
+    if (ov && ov.defaultPrevented) fire(el, 'drop', p.x, p.y);
+    const s = src; reset(); fire(s.isConnected ? s : document.body, 'dragend', p.x, p.y);
+  }
+  document.addEventListener('touchend', finish, { passive: false });
+  document.addEventListener('touchcancel', finish, { passive: false });
+  // sem menu de "copiar/abrir imagem" ao segurar
+  document.addEventListener('contextmenu', e => { if (e.target.closest?.('[draggable="true"]')) e.preventDefault(); });
+})();
+
+/* Menu "Mais" (celular): Valores, Ajustes, Perfil e Tema ficam aqui para as abas principais terem ícones grandes */
+(() => {
+  const sheet = () => document.getElementById('moreSheet');
+  const close = () => { const m = sheet(); if (m) m.hidden = true; document.getElementById('railMore')?.classList.remove('open'); };
+  const open = () => {
+    const m = sheet(), items = [...document.querySelectorAll('#rail .rail-sec')];
+    m.innerHTML = `<div class="more-grid">${items.map((b, i) => `<button class="more-item ${b.classList.contains('active') ? 'on' : ''}" data-more="${i}">${b.querySelector('svg, .profile-avatar')?.outerHTML || ''}<span>${b.dataset.label}</span></button>`).join('')}</div>`;
+    m.hidden = false; document.getElementById('railMore').classList.add('open');
+    m.onclick = e => { const it = e.target.closest('[data-more]'); if (!it) return; close(); items[+it.dataset.more].click(); };
+  };
+  document.addEventListener('click', e => {
+    if (e.target.closest('#railMore')) { sheet().hidden ? open() : close(); return; }
+    if (!e.target.closest('#moreSheet')) close();
+  });
+})();
+
 /** Troca dois motoboys de raio (quadro do painel e etiquetas no mapa) */
 function swapSectorBoys(app, a, b) {
   const st = app.store, ord = st.config.sectorOrder, i = ord.indexOf(a), j = ord.indexOf(b);
