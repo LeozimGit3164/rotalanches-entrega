@@ -1,0 +1,2104 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Rota Lanches · Central de Entregas</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 112%22%3E%3Cpath d=%22M50 3c-11 5-25 6-38 3-5 0-8 3-8 8v38c0 30 19 46 46 57 27-11 46-27 46-57V14c0-5-3-8-8-8-13 3-27 2-38-3z%22 fill=%22%23131010%22 stroke=%22%23c8102e%22 stroke-width=%226%22/%3E%3C/svg%3E">
+<script>try { if (JSON.parse(localStorage.getItem('zonalroute.v5') || '{}').config?.theme === 'dark') document.documentElement.classList.add('dark'); } catch (e) { }</script>
+
+<script src="https://cdn.tailwindcss.com"></script>
+<!-- Mapa: Leaflet + MapLibre (OpenFreeMap, sem API key) -->
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css">
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
+<script src="https://unpkg.com/@maplibre/maplibre-gl-leaflet@0.1.4/leaflet-maplibre-gl.js"></script>
+<!-- Turf.js: geometria das zonas · QR code: enviar rota ao celular -->
+<script src="https://unpkg.com/@turf/turf@7.2.0/turf.min.js"></script>
+<script src="https://unpkg.com/qrcode-generator@1.4.4/qrcode.js"></script>
+
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+
+<style>
+  /* ============================ TEMA ============================ */
+  :root {
+    --bg: #e9ecf1; --panel: rgba(255,255,255,.9); --solid: #ffffff; --line: rgba(15,23,42,.08); --hover: rgba(15,23,42,.045);
+    --text: #0f172a; --muted: #64748b; --faint: #94a3b8; --chip: #f1f5f9; --field: #ffffff;
+    --accent: #0f172a; --accent-fg: #ffffff; --red: #ea1d2c; --ok: #10b981; --okbg: rgba(16,185,129,.12); --warnbg: rgba(245,158,11,.14); --warn: #b45309;
+    --shadow: 0 18px 50px -18px rgba(15,23,42,.35), 0 2px 8px rgba(15,23,42,.06);
+    --lp: 0px; --rp: 0px;
+  }
+  html.dark {
+    --bg: #0a0d14; --panel: rgba(16,20,30,.88); --solid: #121722; --line: rgba(255,255,255,.08); --hover: rgba(255,255,255,.05);
+    --text: #e8ebf1; --muted: #9aa4b5; --faint: #677184; --chip: rgba(255,255,255,.06); --field: rgba(255,255,255,.05);
+    --accent: #f1f5f9; --accent-fg: #0a0d14; --okbg: rgba(16,185,129,.16); --warnbg: rgba(245,158,11,.16); --warn: #fbbf24;
+    --shadow: 0 18px 50px -14px rgba(0,0,0,.8), 0 0 0 1px rgba(255,255,255,.03);
+  }
+  html, body { height: 100%; }
+  body { background: var(--bg); color: var(--text); font: 13px/1.45 Inter, system-ui, sans-serif; -webkit-font-smoothing: antialiased; overflow: hidden; }
+  .num { font-variant-numeric: tabular-nums; }
+  .muted { color: var(--muted); } .faint { color: var(--faint); }
+  .scroll { overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--line) transparent; }
+
+  /* ============================ CASCA ============================ */
+  #map { position: fixed; inset: 0; }
+  .glass { background: var(--panel); backdrop-filter: blur(18px) saturate(1.4); -webkit-backdrop-filter: blur(18px) saturate(1.4); border: 1px solid var(--line); box-shadow: var(--shadow); }
+  #rail { position: fixed; left: 12px; top: 12px; bottom: 12px; width: 56px; border-radius: 18px; z-index: 1100; display: flex; flex-direction: column; align-items: center; padding: 10px 0; gap: 4px; }
+  .rail-btn { position: relative; width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center; color: var(--muted); transition: background .15s, color .15s; }
+  .rail-btn:hover { background: var(--hover); color: var(--text); }
+  .rail-btn.active { background: var(--accent); color: var(--accent-fg); }
+  .rail-badge { position: absolute; top: 3px; right: 3px; min-width: 16px; height: 16px; padding: 0 4px; border-radius: 99px; background: var(--red); color: #fff; font-size: 9.5px; font-weight: 700; display: grid; place-items: center; }
+  .rail-btn[data-tip]:hover::after { content: attr(data-tip); position: absolute; left: 50px; white-space: nowrap; background: var(--accent); color: var(--accent-fg); font-size: 11.5px; font-weight: 500; padding: 4px 9px; border-radius: 7px; pointer-events: none; }
+
+  .panel { position: fixed; top: 12px; bottom: 12px; border-radius: 18px; z-index: 1000; display: flex; flex-direction: column; overflow: hidden; transition: opacity .25s, transform .25s; }
+  #panelLeft { left: 80px; width: 340px; }
+  #panelRight { right: 12px; width: 360px; }
+  #panelLeft.off { opacity: 0; transform: translateX(-14px); pointer-events: none; }
+  #panelRight.off { opacity: 0; transform: translateX(14px); pointer-events: none; }
+  .phead { padding: 16px 18px 12px; display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+  .ptitle { font-weight: 600; font-size: 15px; letter-spacing: -.01em; }
+  .view { display: none; flex-direction: column; min-height: 0; flex: 1; }
+  .view.on { display: flex; }
+  .center-bar { position: fixed; left: calc(var(--lp) + 12px); right: calc(var(--rp) + 12px); display: flex; justify-content: center; pointer-events: none; z-index: 1050; transition: left .25s, right .25s; }
+  .center-bar > * { pointer-events: auto; }
+  .map-ctrl { position: fixed; right: calc(var(--rp) + 12px); bottom: 16px; z-index: 1050; display: flex; flex-direction: column; border-radius: 12px; overflow: hidden; transition: right .25s; }
+  .map-ctrl button { width: 36px; height: 36px; display: grid; place-items: center; color: var(--muted); }
+  .map-ctrl button:hover { background: var(--hover); color: var(--text); }
+  .map-ctrl button + button { border-top: 1px solid var(--line); }
+  .leaflet-bottom.leaflet-right { right: calc(var(--rp) + 56px); transition: right .25s; }
+  .leaflet-bottom.leaflet-left { left: calc(var(--lp) + 4px); }
+
+  /* ============================ CONTROLES ============================ */
+  .btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 34px; padding: 0 14px; border-radius: 10px; font-weight: 600; font-size: 12.5px; white-space: nowrap; transition: filter .15s, background .15s, opacity .15s; }
+  .btn:disabled { opacity: .35; cursor: not-allowed; }
+  .btn-sm { height: 30px; padding: 0 11px; font-size: 12px; border-radius: 9px; }
+  .btn-red { background: var(--red); color: #fff; } .btn-red:hover { filter: brightness(1.08); }
+  .btn-accent { background: var(--accent); color: var(--accent-fg); } .btn-accent:hover { filter: brightness(1.15); }
+  .btn-soft { background: var(--chip); color: var(--text); } .btn-soft:hover { background: var(--hover); filter: brightness(.97); }
+  .btn-green { background: #16a34a; color: #fff; } .btn-green:hover { filter: brightness(1.08); }
+  .btn.on { background: var(--c); color: #fff; }
+  .icon-btn { width: 30px; height: 30px; border-radius: 9px; display: grid; place-items: center; color: var(--faint); transition: background .15s, color .15s; }
+  .icon-btn:hover { background: var(--hover); color: var(--text); }
+  .icon-btn.danger:hover { color: #e11d48; background: rgba(225,29,72,.08); }
+  .icon-btn.on { color: #fff; background: var(--c); }
+
+  .seg { display: flex; background: var(--chip); border-radius: 10px; padding: 3px; gap: 2px; }
+  .seg button { flex: 1; height: 28px; border-radius: 8px; font-size: 12px; font-weight: 500; color: var(--muted); }
+  .seg button.active { background: var(--solid); color: var(--text); box-shadow: 0 1px 3px rgba(15,23,42,.12); }
+
+  .tgl { position: relative; width: 32px; height: 18px; border-radius: 99px; background: var(--chip); box-shadow: inset 0 0 0 1px var(--line); transition: background .2s; flex-shrink: 0; display: inline-block; }
+  .tgl::after { content: ''; position: absolute; top: 2px; left: 2px; width: 14px; height: 14px; border-radius: 50%; background: #fff; box-shadow: 0 1px 2px rgba(0,0,0,.25); transition: transform .2s; }
+  input:checked + .tgl { background: var(--ok); box-shadow: none; }
+  input:checked + .tgl::after { transform: translateX(14px); }
+
+  .inp { height: 34px; border-radius: 10px; padding: 0 11px; background: var(--field); border: 1px solid var(--line); color: var(--text); font-weight: 500; width: 100%; }
+  .inp:focus { outline: none; border-color: var(--faint); }
+  .row { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 10px 0; }
+  .row + .row { border-top: 1px solid var(--line); }
+  .group { margin: 0 18px 16px; padding: 4px 14px; border-radius: 14px; background: var(--chip); }
+  .glabel { margin: 4px 18px 8px; font-size: 11px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--faint); }
+  .stepper { display: flex; align-items: center; background: var(--field); border: 1px solid var(--line); border-radius: 10px; }
+  .stepper button { width: 28px; height: 30px; color: var(--muted); font-size: 15px; }
+  .stepper span { min-width: 34px; text-align: center; font-weight: 600; }
+  input[type=range] { accent-color: var(--accent); width: 130px; }
+
+  .dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--c, var(--faint)); flex-shrink: 0; }
+  .live { width: 6px; height: 6px; border-radius: 50%; background: var(--ok); box-shadow: 0 0 0 3px rgba(16,185,129,.2); }
+  .pill { display: inline-flex; align-items: center; gap: 5px; padding: 3px 9px; border-radius: 99px; font-size: 11px; font-weight: 600; white-space: nowrap; }
+  .pill-ok { color: var(--ok); background: var(--okbg); }
+  .pill-blue { color: #3b82f6; background: rgba(59,130,246,.12); }
+  .pill-warn { color: var(--warn); background: var(--warnbg); }
+  .pill-red { color: #e11d48; background: rgba(225,29,72,.1); }
+
+  /* ============================ LISTAS ============================ */
+  .order { position: relative; margin: 0 10px; padding: 11px 12px 11px 16px; border-radius: 12px; cursor: pointer; transition: background .15s; }
+  .order::before { content: ''; position: absolute; left: 5px; top: 13px; bottom: 13px; width: 3px; border-radius: 3px; background: var(--c); }
+  .order:hover { background: var(--hover); }
+  .order .act { position: absolute; right: 10px; bottom: 9px; opacity: 0; transition: opacity .15s; }
+  .order:hover .act { opacity: 1; }
+  @media (hover: none) { .order .act { opacity: 1; } }
+  .bar { width: 46px; height: 4px; border-radius: 9px; background: var(--chip); overflow: hidden; }
+  .bar > i { display: block; height: 100%; background: #f59e0b; border-radius: 9px; }
+  .new { animation: flash 1s ease-out; }
+  @keyframes flash { from { background: rgba(234,29,44,.1); } to { background: transparent; } }
+  .empty { text-align: center; color: var(--faint); padding: 40px 20px; font-size: 12.5px; }
+
+  .boy { margin: 0 10px 8px; padding: 14px; border-radius: 14px; background: var(--chip); }
+  .boy.painting { box-shadow: inset 0 0 0 1.5px var(--c); }
+  .av { width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; font-weight: 600; font-size: 12px; color: var(--c); background: color-mix(in srgb, var(--c) 16%, transparent); flex-shrink: 0; }
+  .stops { margin-top: 10px; display: flex; flex-direction: column; gap: 6px; }
+  .stops li { display: flex; align-items: center; gap: 8px; font-size: 12.5px; }
+  .n { width: 18px; height: 18px; border-radius: 50%; display: grid; place-items: center; font-size: 10px; font-weight: 600; flex-shrink: 0; background: var(--c); color: #fff; }
+  .n.wait { background: transparent; color: var(--c); box-shadow: inset 0 0 0 1.5px var(--c); }
+  .n.done { background: var(--okbg); color: var(--ok); }
+
+  .money-inp { display: flex; align-items: center; gap: 6px; height: 34px; width: 116px; padding: 0 10px; border-radius: 10px; background: var(--field); border: 1px solid var(--line); }
+  .money-inp span { color: var(--faint); font-size: 12px; font-weight: 500; }
+  .money-inp input { width: 100%; background: transparent; text-align: right; font-weight: 600; color: var(--text); outline: none; }
+  .money-inp:focus-within { border-color: var(--faint); }
+  .mcard { margin: 0 18px; padding: 14px; border-radius: 16px; background: var(--chip); }
+  .mline { display: flex; justify-content: space-between; font-size: 12px; padding: 3px 0; }
+  .mline span:first-child { color: var(--muted); }
+  .mbar { display: flex; height: 6px; border-radius: 9px; overflow: hidden; background: var(--line); margin-top: 10px; }
+  .mbar i { display: block; height: 100%; }
+  /* Montagem de rotas */
+  #planSheet { position: fixed; left: calc(var(--lp) + 12px); right: calc(var(--rp) + 12px); bottom: 12px; height: min(50vh, 460px); border-radius: 20px; z-index: 1060; display: flex; flex-direction: column; transition: opacity .25s, transform .25s, left .25s, right .25s; }
+  #planSheet.off { opacity: 0; transform: translateY(20px); pointer-events: none; }
+  .pcols { flex: 1; min-height: 0; display: flex; gap: 10px; overflow-x: auto; padding: 0 16px 12px; }
+  .pcol { width: 250px; flex-shrink: 0; display: flex; flex-direction: column; border-radius: 16px; background: var(--chip); border-top: 4px solid var(--c); transition: box-shadow .15s; }
+  .pcol.over { box-shadow: inset 0 0 0 2px var(--c); }
+  .pcol-list { flex: 1; overflow-y: auto; padding: 4px 8px 8px; display: flex; flex-direction: column; gap: 6px; min-height: 60px; }
+  .chip { display: flex; align-items: center; gap: 8px; padding: 8px 8px 8px 9px; border-radius: 12px; background: var(--solid); border: 1px solid var(--line); cursor: grab; }
+  .chip:active { cursor: grabbing; }
+  .chip.dragging { opacity: .35; }
+  .chip.drop-before { box-shadow: 0 -3px 0 0 var(--c); }
+  .pcol-list.drop-end::after { content: ''; display: block; height: 3px; border-radius: 3px; background: var(--c); }
+  .chip-move { width: 26px; height: 26px; border-radius: 8px; appearance: none; -webkit-appearance: none; background: var(--chip) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%2394a3b8' stroke-width='2.4' stroke-linecap='round'%3E%3Cpath d='M7 4v16M7 20l-3-3M7 20l3-3M17 20V4M17 4l-3 3M17 4l3 3'/%3E%3C/svg%3E") center no-repeat; color: transparent; cursor: pointer; flex-shrink: 0; }
+  .chip-move option { color: var(--text); background: var(--solid); }
+  /* Histórico */
+  .hcard { margin: 0 10px; padding: 12px; border-radius: 14px; cursor: pointer; position: relative; transition: background .15s; }
+  .hcard:hover, .hcard.open { background: var(--hover); }
+  .hcard::before { content: ''; position: absolute; left: 3px; top: 14px; bottom: 14px; width: 3px; border-radius: 3px; background: var(--c); }
+  .stat { border-radius: 12px; background: var(--chip); padding: 8px 10px; }
+  .stat b { display: block; font-size: 16px; font-weight: 600; }
+  .stat span { font-size: 10.5px; color: var(--muted); }
+  .zcard { margin: 0 18px 8px; padding: 12px; border-radius: 14px; background: var(--chip); border-left: 4px solid var(--c); }
+  .zname { width: 100%; background: transparent; font-weight: 600; font-size: 14px; color: var(--text); outline: none; border-bottom: 1px dashed transparent; }
+  .zname:hover, .zname:focus { border-bottom-color: var(--faint); }
+  .zsel { height: 32px; border-radius: 9px; background: var(--solid); border: 1px solid var(--line); color: var(--text); font-weight: 600; padding: 0 8px; }
+  .rpill { display: inline-flex; align-items: center; gap: 5px; padding: 2px 8px; border-radius: 99px; font-size: 11px; font-weight: 600; color: var(--c); background: color-mix(in srgb, var(--c) 14%, transparent); }
+  .mini-step { display: flex; align-items: center; border-radius: 9px; background: var(--solid); border: 1px solid var(--line); }
+  .mini-step button { width: 26px; height: 26px; color: var(--muted); font-size: 14px; }
+  .mini-step button:hover { color: var(--text); }
+  .mini-step b { min-width: 22px; text-align: center; font-size: 12px; }
+
+  /* ============================ MAPA ============================ */
+  .leaflet-container { background: var(--bg); font-family: Inter, system-ui, sans-serif; }
+  html.dark .raster-dark .leaflet-tile-pane { filter: invert(1) hue-rotate(180deg) brightness(.85) contrast(.9); }
+  .painting-map, .painting-map .leaflet-interactive { cursor: crosshair !important; }
+  .ic { background: none !important; border: none !important; }
+  .leaflet-control-attribution { font-size: 9px !important; background: transparent !important; color: var(--faint) !important; }
+  .leaflet-control-attribution a { color: var(--muted) !important; }
+  .tip { background: var(--solid) !important; color: var(--text) !important; border: 1px solid var(--line) !important; border-radius: 10px !important; box-shadow: var(--shadow) !important; padding: 8px 10px !important; font-size: 12px; }
+  .tip.leaflet-tooltip-top:before { border-top-color: var(--solid) !important; }
+  .flow { stroke-dasharray: 6 8; animation: flow 1.2s linear infinite; stroke-linecap: round; }
+  @keyframes flow { to { stroke-dashoffset: -28; } }
+  .store { width: 34px; height: 34px; border-radius: 11px; background: var(--solid); display: grid; place-items: center; font-size: 16px; box-shadow: 0 4px 14px rgba(15,23,42,.3), 0 0 0 2px var(--red); }
+  .pin { width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; font: 600 10.5px Inter, sans-serif; color: #fff; background: var(--c); border: 2px solid #fff; box-shadow: 0 2px 6px rgba(15,23,42,.35); cursor: pointer; }
+  .pin.wait { background: #fff; color: var(--c); border-color: var(--c); }
+  .pin.queue { width: 14px; height: 14px; background: #fff; border: 1.5px dashed var(--c); }
+  .pin.gray { --c: #94a3b8; }
+  .pin.out { box-shadow: 0 0 0 3px rgba(225,29,72,.5); }
+  .zl { position: absolute; transform: translate(-50%,-50%); white-space: nowrap; display: flex; align-items: center; gap: 7px; padding: 5px 6px 5px 12px; border-radius: 99px; background: var(--c); color: #fff; font: 700 13px Inter, sans-serif; letter-spacing: -.01em; border: 2px solid #fff; box-shadow: 0 6px 18px rgba(15,23,42,.35); pointer-events: none; text-shadow: 0 1px 1px rgba(0,0,0,.2); }
+  .zl .zn { min-width: 20px; height: 20px; padding: 0 6px; border-radius: 99px; background: rgba(255,255,255,.95); color: var(--c); font-size: 11px; display: grid; place-items: center; text-shadow: none; }
+  .zl.empty { padding-right: 12px; }
+
+  /* ============================ MODAL / TOAST ============================ */
+  #modal { position: fixed; inset: 0; z-index: 3000; background: rgba(10,13,20,.35); backdrop-filter: blur(3px); display: grid; place-items: center; padding: 16px; transition: opacity .2s; }
+  #modal.closed { opacity: 0; pointer-events: none; }
+  #modalBox { width: 100%; max-width: 390px; border-radius: 20px; padding: 22px; background: var(--solid); border: 1px solid var(--line); box-shadow: var(--shadow); }
+  #qr { background: #fff; border-radius: 12px; padding: 6px; }
+  #qr svg { width: 100%; height: auto; display: block; }
+  .toast { animation: tin .3s ease-out; }
+  @keyframes tin { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+
+  @media (max-width: 900px) {
+    #panelLeft { left: 80px; right: 12px; width: auto; }
+    #panelRight { left: 80px; width: auto; }
+  }
+
+  /* Yellowtail embutida: a letra da fachada funciona mesmo sem internet */
+  @font-face { font-family: 'Yellowtail'; font-style: normal; font-weight: 400; font-display: block; src: url(data:font/woff2;base64,d09GMgABAAAAAEeEAAwAAAAAiTgAAEcuAAEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAGhYGVgCBYBEICoH6CIHOQwuDNAABNgIkA4ZkBCAFhQAHg3cb63AzA8HGQeBheEujqNK0UZSLUVX8lwncGCK9gc+TWJJu1FVmlIH+BN6O7dLJwGwP3r3voBY+WzziFFNhwz0IhTFG4rkDtM2OMBAERFSMRBsLLMSgQkQlDCxEECNqVizMlVFrN+fcdHPRrupX/YsoKOnCyW5yUXuV+osWxGrVW4JqSesJe3tfr9++TCARDodwMSgKKaMDiY7CoNFIjOB2yc0cCEH1mrpe++Iymczb83xz+6VtIfWVx0I+8QRrlZng3v3Xf7qq0n5Wzf6VVNDMeEDdfgxmjIsd6570mGB3r+dgj7lgje/eqJ/37vx70/dVUgkEzRgJCZVA3UDjhOsWPdCWHsiq1ESt0Yx0ISI4Z4jQ/M/9q02KKWDKJEkYpLS2sqqupyq9D/pv7idMCoT5pftu8u77wHlFckhwPJDlER4/D2h3IicrZ+SEJXBg3KypkJOzc52R8/lU3SpTzZbHRLaMDhMMI+sm/ZPBunOVbcrJaadUyWmn1FP6xGNqZZgYGcaUKlMVSmkbE4/3e/81ENH2jXOEpoTrMvOyZ/fjv90ypnXeGKtXFyIIIWFoou3/gAAIACBwGBiIpBvlbnNdrKAF0Lo1qwGg89QP5A/qxHxe0SqAC9UBnGTgO6CI16xUgAqwO9NWH2rm5wmlg0/POiKwEIgtEShlgTobRmCTWMRFrLHLnH/lXeI8oVu6g5JDETHKUYkWaIv+s7mclXMz/vuHw2yMeNjdKaOKGtrgbCwqJB9crcc5gt06nOHUXdCf329sv9EuH3wyrdMqDvdn2t7R5ojcEGNmNnTeBaedc9aZEYIQCaSbkQN95UC3Oee7fuRThXnDgR6OyghMMoTWuTgGV7BgwQjisWupwSlB2AsmNWa8Jq5akvYqrkAb9t14QXwMhFQDWCA0MlDXxQ3mlYjSMKP1RGyZhaYGR4CIUcdIIfN4c+R947va8R8AiR0KinIJm6JgKJaSbqGIcVJf032ZeW7KFyviIFXLbVViqizLesFxSj04xa6wGA6WDtZnx9mfZAtOl+CkFSer5ehmpX+4fHZ+Mam7ReY5dUxq/H8wGtl9dQIktbcz8LDm6jkcqkW+zgtjvt1e9pcpFIbSOayoH6G/IyOkdqlkiyEVfb+uuKra0vnQGosUm4aWD8ppLKYxL6dDsQd/gnDaa6Lc0Q7q6NTRqiP7pYhAL6pqm0qZRs7IGrERAjlkESOErrbGXN0BzdKYlvkUCCHIBUniDrc44wjbVg63ETzNULOMqRrT2TJoCr08Jxu6IMOPqOymK6kl24xIhV77ON8qLEu3hKWKAN+vP2cfoGQgGqvcpwW5yADUPhGYam4Zk0r8PiaueHymgIYqrgd4MYmyO3kKn9ugomPQK4VpCVFeZEBor61JlxFNpieDMbawQd7CKxNsCwgQ5XafkM4SGCQWHJfzFBsoFc8DkRGmuAMiF+eOkVKBuK7LnC8B+ZSeEnPxYU69AEepTMEknvKiwxql+eV7ANill/BrHrUImgDwLpANjyOiJt1+pkm5ClcFwO8YTAJfQFj2BqJMyRIJK6GPkFq/pScO6Ndj0rDr/4+2Yfdy6nGKfWg4qEnFYSBXbzF4HFSVGNJliayVSqX0lNqaAGhCLGnysgI24WyI8RjTOwPANJnZDDvYA4rOApoFeeJJcTueWan9vgfce1xVeM96Ae77tN73l45iWTPKC78X/6rMWLLc3NHVAHcyYaz6YJnTn3lpmIIIcPrsuMcL8r1Iic5ocoIRPGbLUQVZucjWxckrZhSIlbCuPxPHllAoPhyXuH0KH4MtF5MFmprUZMTGmaQtZXmLXYDjLpLD8VPVrxh06TVtNOIce9XUEneSOI8o05MTbHl2AzY6AA8Jt308kw0p73HoB1LrsfSE8PgXWGcc6mxNmkNAYkOfXkrCKyLS333WlRR7t8SqF0aMDguAMkkM7hG2JUJTufEA36cLN8Xw8LA9hii/UqrWV9VkcyzmNitaodIhnoxP8VM2dRB9DHABbwKxlN4S13P8D9Eje5EBTICK+mUwatDP3pKep/ubCkX01nD72G4y/idgzKpHp1RUFUCka5ZJyHS2zhJ4UcmsLnIh7K2YMcrAev0VGbvUFhsKxthZD+2Hmol9zhQ2Ys0CJOFFd1O6Ef/ALUzGPk9MeKoIxac51kuD9s+4xgSoXoAb/gAi/QM0lSMC3gWFbwtvyex0wT+gJ6BGyiShdonb3E4aYy1Yr9MfCz5j2NQuFKtmt0yzOwCVp/WY23xZiRI8uhqoH/BiLbD4JpEhRmyKvx4OAYG3JiQijw54AhQRPAMiOnwvxx69V7lcA1VM3Zvj3VilfyYAFJqkiHx13xUKtY+5M5e34fh7d7LMj19iBCrEdYcYiPNe1IvGA/wdezuz7WwX81jHsAdVcZ1ubDzncv7WLKn0/7DwPBYQaJRkbDTiRoYUjwPA8nK7RYqshj1vOB637eQFuqUwvkQffRH8AoijLD8Qy4rx9i//WK1SdFAUaVk8AGGxrgllFSrwLAB5aH587+htVVRI7TvMdTVJbVuTSuhWk4+tG/X+2kek1e9K95mOgD/s1FtzLGuLxDOdhsJETXM05QDyh9dVMat+w0KvFwWSz4qdAB8QoPYlTniTYp1mLpFavxvxzbBksFMZq7UIAsTVi1ameDS/D0hC3A68QQv2EDUdq9qt8Qm5eYd9KE4CmaSKPmtBHuBRZ1RMycinBEh/uY/YfC2ywgYxOKNZCuKUKrWywr1XMGm2q+I23+PwuW+U2KRyl3gynguN8xbcpzaVaQYHTFb1L/31t7fA7ZRuyRayYDK0w2ibcBZmLWsjVCGmQY+JExlsUmPaZVmfCaNeW3TZiJ7a0EEVh5Kndm04KAK8lFybfwWpT+GuT+JGbGJZ4Z6jiPLy0PrjQKDHdRXvYlOsdk8le/ms8JZ4Cw4AMa1WE6KrZjR5JMYO13qQrmGqr0M/9PuUeAHpbhurAbwK0R3u+9Wq+fuOrPy8KabwSgUmN7yiyfqAbTjhaR8tTU3GYsG8LANS7qlZuqWGWgdXfVEE+lBSo7NHUmJYVNpDCToeoh8YbxftX0bPG1xrS7vaK9iLDUQ7lpoCHWK9k5Hp2FCMJaBMzvXtl4qa2T21dC/ec31L4D6dQyl1f/85WzOLqEW8dfQmICloJQD1EjoI7w/YXBCo1FpAW7CAEfh9/q+8wbo1+k8DnK097oKi2ekqdCCV027kG00WrcaXhRfKU2r5rNrRJSz2xCqfGfRhV3b6tEu7VIzn6EZMpGMxIys9+N+n7J/BXdg0llOUEfShknP971M7MphB5GIL3oWedQLkXzX5lC1ZFlq3hOd5fy4Ui5qknnkPOw6VIJ9G/QHo/x+SUkRgbJ+mIz1muqaSvN5f12RaIgkcsUew/jnvvKYpZNXUkdS2DeeeIY4wqVxkI78nuE/H1jJ/0vZovounM6GnTC60WioRSwHu1+s0ozXgTomuZ096fz3Hqom8ntfn+xny5AE87bTeSzT2WgBClyaZvl+Ekh6MwCsi2mBdz6ovtpdrzu689tvuntglrbjxvNe9TypdjyxDhcRuTeRpK+m2tJxP2p+X8ndAFX9R8wTq0/p3I4Hb8IisUlvGhoJDDAjWfSIGmNiOAswlLdAiX/naDVQbbo7zqt5JC9bhOIDa1eqhMRpo2FpbWMaCiywP8DxiCJzd6fISKiGdgabB4ruy9y3ysSrlrpy3UvoyAUvE+XOwIMSCKxHXdY90DDd45RyfCRflr5pYTBro4ymklU+8K7zlC5RsWXGuOCqemPBYr5JVzlnixtK2NCVriu8gxYBPywBvon1ln8LQZnls2S11ZJudnmD6HikrJK2bTpsm5/3XLte+oWFUVjoEN1CTlx9YrWAgMCEOSWCEMODVDxy/qFuJfM8ebUWg7we4KXimaM9nDK9BvGSV9Of01k4rZQ8gFEonp979mFJMOgpf3yunltp/10tQcg7DXqCp9TpXn9DFavx51VCct4zVB75AfAhtKitUsXo+lBFHo3RZz39vy9fSLLEABPr18Yzt6m4w3OhFj2BvGis2/Q9LNbvlotI9B2QNZYxl4Q5k1SvR6P2f0791p7lPw3VK7govGGsZadTHledvFLGI4eJiOh2cSHvK4XeqA3XqFDXTBHzbKAStfBOsp+GAOBSJ/d5waEn8S+MtgRZe/2+7otIzfeqqwYIZPfg4q1yacVXipv6wavnojpvpnClQ143wR6/MRrwIJpfuPV9/+PV3GIFZynKBv/3h557JVVWkuPGsKrj2kTwx6TI4gDLJWy4T9h2tNZLGzAiTkz5drxGLhDZGxG1ck+/FlPwxJQYiHpN3cEe1IeamhqemvVVr6TxmNOg+4polQJYkwjloa/Izpl+I7tVndy7Gus2FIhEkW1jrhZJZ7imivHTtSCwltsj43AAdvKo4i1yAOFr2If/fnTVNhsKpZUq6cCJV5Xmg5kONCfF8uaaosmc3MUp+n6OQIHWEnylQn5a0s9AfpxfPTIjDjVmQzkUZjE2ym6AXb6McTbKRxyN9HUFrS9Nco8jeQ9wu2I7h2OEb3X69pPq9EmSPtKF0g2nWmoKOwjoNlLV7U2I8NPzPyN8mWXhmx42xK9xHeWLtlYyMjcaYZenlHqQDsBLbxksun7N1G0hB9ybsgwSx5XbCqY+yPDwdTqptQI1YCyKXWlal/iDSkiaHmE7SNkNsZ2XdksfsqsmyuLazTO+tzVfDRvvKs/KJprxJys/h70mqChykm927LQVyhBodxGMkEIjPjucOnS+dVh/ZIzbiO6hFXh4/uZzafdLARiGZsTMZx5YTSvrgOFZxW67Upz/3bFJn13Fgq/stXZm6MjwdygNcyOtWA3mFBewrlbhUgmkIzSf+E61rhKuiBgT3X3pZjefivMXvdVRxAPQBrT6Sz68n1nUHEZ/CdI2pvsviPD61+1zbdsgzAZwKRW+ZJFCS8s/q1p2fMW006uxxILO/b24JzVb0OCXOx5IF9I8hLXUdIM8jvSEnv9/KJ/LZ4tamkYYzII8KKrmJKgLaEdjM4mZYXmSH++vAM3ZavZYVuVXvFDaOZbQPh9tNJiR6O2whlYm9e2y3hDr57LL8Hb30dQdt22jZCMdU5SNJB8l4HkprPuhrnfHnsyK3IBrtzZ+P5zbVyzWkKp3bltpXdUieGOLWYcbMuWMo47JO110IprM60SmHmA1M5JjYCq2wRxIO1a14GoxOnKe9A1Ss8ebnNw1KIMy8MIk5V4auVSjczRVGSGG9OqJRpDI2pHSoEjfyTVYuV4jEpTfFlVilL9tbhpnDU3xXk+a9fHuhRgyUbYEVJB4rVdJCxGB77Ug0qQVfkZiOT4WPpp2zQEYx21yEMNpDDSyxw40xpB4Xd8T0Ela61ewqRxUwbAPEqSVM9gIQEEnJQdUvyVuspiKlpZXi2EnbsOXVYlhLuAT77JmIqJypvAjBaHwFqbwhV9hyR43M0+pzgAqCrdMVEX9uznED7/iI0XmMGpg6LGLUuS6Pjq3Ja3LHVg8hvaGdC9zc8QDcUASwGRTJzwYHPQl9QW0Vc3FuYOMdWzOjYkbIIFKp8siKJumf+m53kviArwrAp55X7G4qKLjPAxkRrGb+/y2Jay0FeRFrpNWjV8TW8ozOznFQczcSZQqk+mAhLG0zkMG32qs9bTUABQzBQkESrbOsFw/w3os2pD6zcjE5HhVU0VomSIuncTmiKgZALAWMZCQr0y9Gycye4SVash68gTw+wHgo05fTrHXrNJBFt9OV25LB4SKadokCYorPHJsZn949nVP/7kFOh694w/PukZVm1ORbDm4H04TpTQl4N6YgQ80utKYOxQ9Fz98L4m1oyrbP0SQatuOsGZ9T12zIr6gCnoafSYUF6+tZv4fawhnDsG94NVVcnwKBM/MClh4pqzyZcWwt1ZkphjE0Zdpi2mIWloedZz7gus3TOsNykQGB5KiHUGuWwMNru2cmGPLRwgcy/8H3Z0m5J564Rf5kuhizUQXR1mQh8SYdkUwKAotm/JvD3+zrnqNXvtxZPrnf51FgS1xsrDDI1WdKCMD0dK+Yf9Ufn09731tuCU3eeGrEV7/lnpVV9P/aE3C44qLogzPg2BhTeRXgZCxbIiMgpgg0pKLpQpwCkwe4v3KfLd17Ygysdf1wIpFPjDQdOx2h6QnFi5YaJeMZI9cyg+4Qorw3HuBv3Ij/GYVWbwXiTjIQOc+jcb15EbcZO+ww5iY87h6ZuJA+D0033EWJio+MJMTS4M5jSYrtHhNGZxwcN1eDLk9YNZkAhVPQwrqZ+fCmdE+3Ct6SLHv6yZB7BEnzqH5lhBegU969lnqBWGIpgH08FFfVBDRpEk2wSBJaRGIJMyORTc3qKZMVQom2WC5ZZ3KtZYarIp8XjZSIJu5nr0Q8FxrmoUzDEm39CGLLmIRNpM/R2Qv9RPDSrDEZPcluqoPWso6ymQXV2KjCyN0LOkRXLsCpbTi4i0XuMIXYSi2o1Tg/t898Li/6RhKN8KwPCVefTh4KkOgdBHLVVUqBLBCcK4+W6cF/QsYMIjotyayG/kJZdYbuI8U1Y627dQHIHimnVKD+ACsOwWlOZIItd8FemVGgAxijMPgRX/qy/bpLrphmlrrMrrm3WBOgOs5LMqahmc3W3yTekkS5ohTUHrZmxVQoHjcKvglAUmqilakjXfYxRWba4VbHCd69qQ0KXa5dWso4SG1evzikeBUIAQI+rxs+N+0d6j40ODTK4uNGYqPoXmRvAsnuNMRYGGn8Xi9H7eWECWxqPzPVarfsvBRJAs7VQ6ewFLFIFOBUu1wfzR8Ph/nFlHl3k9YSB3/pBdSHFuu/9iSvnwwaNAf6YwMfUA48qNYejDsy3XZVOLTxbiy2HRcLja8NoGLvgDA54buxyrrFXOHvZk8UYEvUlCL0FH1PUhy+Fzzvvi+q1JcW++yJad8QaxknItpR4xkPdMASO8M8adtIc95UgH9gywn3hM3q7d1ju/LSpWAa83d7mYFuiSnve0BMeQJ3KRCsZoCYOQq/0+5JeDhBufIY9cSfAapnWdAfOB3CRH4I/ofgZJDJeB3LdAJR2cbhgBUuK8fj3cPv9DaBwI+YnZ0860VrJhyQT2FkA27LGVJdig3EN2I7kDZkxSN2ZZ+2bWR0kXisxCk8TyadZDGzvV0S+eZUoDBz/XL4c+DI9+mMQmPqupjL5abPT4eErdcGXlgrPoU0Kb9y3djkUPNow4P8aUViS6lsa3N0RywEZtnKqlDRmpQF0GAPPHlKlG5mAnKESYiq4uOhePs4mPtEpczqEwc4D42uC0DH/GWU1gLl4hXIRcTRGeJDDPoTCQ2RISrP4Sg0F7lfUbiPPlY0FCQ5R0x+xkpE9Ufz6Noz8j8ZQt+9dp11NUEueT0sZ65onDvt6LA3hZev4xuZE24Eu/GRUXjVVXZPmXhl6W3YM9aSavdg3t4NmqyKEdpDW7dUQaJA/XtHXreB/nvtdtDdDE5ms/n66tHVgRPRq59BInI86dfhXTfidl5S5I8H6KD2C74wbWlK5bKnyYAsspxb64ILlir42C6d6lYsGUf9MWKgRuYxmuinRACAByGCg0aNhJChca8DSjTqJgYYfcaFsMSwinOVe7a8s/QVIQ5xlNX+5mJ8ALzoapkJ/MuhrkkXq+b9LNsKB/8UjfMvtJ+Y0hxj+qyb+qh3/prfOYbIQroTk/19fv58KD6wQAkEcj6IE8Z3ph+9mvhmtzGVWpOyDuSJBA97cPRpjd9cjkFjF3mHo5y9kTSzQI8x+PbKZdBE7MzhrxzVqQvTLZPgl0xSp81XsL4C222Hl8KWXW3Ljw27Mnjp4cTCLMCL+ePeQYYg+yKBZYSMSe0gAivpBNAN9lNOGi0XbYzkY6mHmEbmFDHaOBJgTp8sn4bKSmsO9H3nRG8YLXHElOXkPdaM5Me0OZ9I4nixe+6op6iqH4cxqZzfNDbDorxCADJ3Zqe/ogyifwpB4a6j3e+aGRnvgxsrzWABjTukvCxu85nHZk4V8JScJYv2L2ccapqRQVteY8/TaDf/KVteXbe2BNfMU6cttpCUfzbvyqXtbwc43RyVHpJxQJCrCtT3C4WkE6wAl8LIp5NUH0X/PBTtLfwvI/bxx2EwUzSE7HuiMo3uCzKgez11/mXi4MiQOfJuXDkVODmVri4uysgvAmwKu1Y7VZkRU3PiznjnPWk7Z2UDEpLNp2OEOaud/Uqf1s4BbixrO7w+zdYu2pGxPMxqF1ZHZyGZGF74X4VPcuhKTipWexaXF+F4sU5rY9tlT5rBorMDV7x6BXTWaB8U7soOi2y3JO8+1Hjb8quiAdb2OILdBJ6x03C1d8Pi5w0TEYYW/XZCX++8+g540alP7H5EV9LIAohWAKGWAb5NpAx7H1MtZEB6aOU0JBoKoqLU3vSma7iw0Kuw8PWUYpGRystXpEwq4DqsFvUhwheiBMl9dsEWRWjZgQQbYQCLG29qYjx3KrTRvtXMLnLBiC6uZno2xW8g5d13YP75wHPIlltN63okLssIKDMzDFsnQwG+xyg6nPiLsU1OuVWNkHx+1DrljZ753XVhLqzsuw8csD5l2fKB4FG+vtPIaNOD4Lo6A3MRzEIakBdTqVRXM0p4kWuTbyyfn60LcwsVXfjrgA1aPad+xDTSd1o7WvfADArC0OwNTaSOH5fu125zb/epeY11ltujGaMkXwOqtUyRs4m+BNya2nYtJ8J9is/tWQEnlL7kIDPtDWzNdfRDy4JLU+6GkdhKgRNPz1E44mzHw11cuUnu2JQ8p+Xwz1Hglfpa4/BfTSLSyNWM2tvzMbcSobitasK9JRRaxh/goWQJ6CoJfmWqvQNkVepOlH/efH4nS+xeZEBvA1yKE6c7eCX/r7pgq38K4wREHb9nqpp58l6qTYCU2G1i6rEd0DQ6KrJM8634zKmc5jUQ58gVLCsKFiskPAVIvnSd0yRBkqn1IUHKyonM2+EvPn5dkWFuJG7wxvSfiCzWt/n/DeVQYcEmwAP/VrXJCFFJoFYUGXMMROcZetl4mme/v1lgpAeOkRJkttKG09BqSR82+qKvOUtx3RNu6Q/pBkhEl9cwF5VREdTbLDTAPtpgbl+7Zhv+o2ydi26uiyULMgDBhzpBU5DJlUetIpq1/KMH/kRmpR1yx7n3MbLsxrXduI7I2ZdZH4sCgcgeWCI9tjGF2nLF+hc1PvEvI0wEXOvW8k53FOZSKcfydfJ1M/T4hu5eJ0qY2tdLw5BAHzsp0UPMDEjQULg8QGqMBoO1OLTizcunR7dO7GreOga3T9pCsI7MuVa7G8Fipega5VfHJqy22wgzBVjHiCCTZVQlxGJj2GDx7NCeqb79iWvi47U2xb0beLP0/NzMuexlHLlfQy9IVCihrcg9AkmkWYGkt6u8hs+B5day0zvOfJu2Nk2lAnfFfoClDLoDxU2PFYBx63dUTgds18+Lvmp1pbV6XZ7fAQs4YgLQGwcRUx3YuO9olhYM35tkuMO6yei/VqGdg2N50/3f91JyvoFKu60MA6PsUuqiSqYk6EKyDbQ4hFVQXbem4KCg+fdkY9XBa0/373t2A/D5cBRReuw/x85OJlOSGBaLR3lmugvPR/YVgWLqfEuNhvzP4Hgex3i+n4RBoWtljsbc3Qmnxr0iMQmGXM/oizAWK62ioE+1QBvmCP3FB99daotsSQHYkq4rrKb3F7Auhqkr12ovogvPVj8/F49WH4cPwglJSwm+RihbqXMCXtypWGWtAV2N1xLvpdWiiGNlZcb9hu0vt35Kj15YCTg+6YoyJFsY+0vttr26y4TTdJN0L0frrvKV5R827WsRackV0j0tzZGkCXX31iE/jwgHYzwkIpl3PL63jw1hD8rVxjBbSZOFqwoycRTYmbe4LM9bzAJ3cGbrt4x0H49OJEvkYXAtUyt8fkzuvb2JpOPZ/KhEgtF5huiF8yXKfmWE5oiaRGsPH+7VjIDCw4Cg3os2WGeh12bWY3IUThUsux9U/mbCXI2EmXk0BnxoxEeim0h1Iq6Vr5HVnHYA2xt4NJtpCvDsd3+03+e/qzk5I8r8/mfnjpDII7Whhjqxqet5pPU5OxqpHH8KhC9fH0otKGqUe0mVugYoRencbEFijUvUoLEZTyoNrowp33ppdK6bmR6iOHk4pdlPnVEdrYi/SYjqba2O8zBl1GcDLdSt8glr7kZ0LHdHUUdPBd95WBq9cUPZTMhnvA7o1VCI2Y7DSHe9SpfAL2u3vCew7o1uOBvoFiA9mxmRGdPDtgUuZScne0ax/ZLSyTyu0wtwvPgl57ls/yRNIJcbnJj8ILA0GWrXlY+PO17jcJTph1xBJ+hzgvb9IJPXOX8xbjfgGEX7jaQh7LyVP9xOjDbj1MPOk6VvgaxtSAuc7V0nldx/5UlkSMX1XhcRLV+PaQWy+f4volsf719/GGlefqPXOZTYheTq7McANj7WRaYZAFxkOho6X2rg9lrluVLTnX7RDYZP94rlM33LmTWcagsmbY/CAuaBi3RqcJwCnHtNUYYekZ4FiUL3qIrVCaQLBRc+5LeSWTsobWlptdG94Uz8VHREBLjHcw/pmEyflBTJpwUnX5AFHlpW3nBffkWwqjwQysf6wWbvagqLytVZwWZvLADBlYf3mz1w6YJS+dk8c+epWx0uCZ7O7MN5Np3RdSsaK+KI5NCCpijp5eer0X4Qc1cTXUiovz7bovn8n7I5hhqagZl9/eVKC99h1DC0iJok0Yy4buLPZG0pb1oV2UKTqGGcxL3LGsQp7dzh4kaWT29+hXummYAHvrC29wzVCEOozlM2lW0EoqWVVkx9LZQ81MLJBprBb91fOUE1q4LaoCB6ty+81J2Bbv6v/SVwy2cXPhXEKafCYebyDGacDvoyFXTz3+25bdH7AY/JLKx70g7ILr25GgDPBE5omzBJijT3pG970/OmPr1e37T51VCleLn3enSChB16YvEsuXlif0xUMeUBt8GW/kZuHdRMKLYzVAUxv+a7Y1Gw8dh2J7v2G9s5xX/1vnQe+YHbfxcTmziQtuBBjQtCaR+rseKuvrBheayAjOe6SDymyxlmADeFgxOiE84vK1rfsUjJx9/cuftXKmLz5+cPf00aKqpSmGzfwtzpweVjyhRWkBcP7aOFYI2WLxtwNMMn8qfdDe9VDITSBR37RZsLB8rj5BjAyvAqHWrKUefU788yY62naX6frsn9te/qn/l2qlsbpsXhRGeqm6jWMuPe6ZFb0ypt11/WaSvwDBVuBsx/XH5hhCce3WMFPfl4NUqlEiF1ERtguoZsMRGwN7xMexywhW17wdfILgKUawUefRiwiz9WecQ/OlTZlsnb8PdtjIWrotAvoXfD4LmGn+LpDJsHKvaKcPEIg1ZV2R15zmNyr+XqIcmCfbQBpewIzZ3qOXcrxNpbaBOQ2mbqnQg5w+yNT1ICDXYWeLM3PZt07Nci94BOelSv2muLzp/0TGStNIC5J6NMjhqtfmsfTm2nrTiI+rQ5NXgcPn1nwTgM3IQmYJbJur5Zk4RgJyqQhM+YdOYgiJbtJnT/w6dhJXphhZWfM4CM3tuk+uUH6hMc2Mb8Cil6Gsd8GZrE5zEaKW6+qFNTK8tNqFxtzDtyboj55uC493v49Z1f4ERBS11HeonQ5EOhuiDgbjnsDNjki/uCMK+XFGtrd5YWzDAwCb5SXF/pgg/JwWRqbflzb/Fe4bUwK3e79Ms0DyPSmrjMSBsNw13EYlkA5V969LVtqQaMxnmcBz+5975sh733bylYS+fy1EewdinRDtloxcWdmofu+g/wkcjXnhD3oy9rfUMlN4EctN3scbZCP/kTGcimjsRow4o3IsxN+r0GdGzr68/sAhoyR8OyuXliahgCytNCs3DRtUSmU5J/0b+AzsWrp5Fv2q7e4HsL4b6wsqjVBqZA6LXND82w2pi7B4bGxFBQA8YZ3Waalwj1JmPZ46t2Fly5ZQLQvbm0Rh+MvsXdpwcfezJiCe+KSJk+oo0/Hv04lFsXEpLRFNW1sm64INl3naSHkWlS8rVUNyjN8JH7wfehfgpvcYhC7cXw0kPywjQtpOp6Ulw222ophYZ33ae6WHXBsdavOFSuF1dcu8lHvPaVV5oxK5eVkuBPi0gCMh02kmswZPTe5rL7HdKrMye6Ij7uY70XmIWBDdBIesML9SblUr9S+PtINJ70FDQBnbRFzl8ZNKLiziiQhgwenctsWjRWDRVmaYhkZszJPrRuKVK2OrEnkZ9sv1ATaVVVc3Ae/62uelVPLOBatTAJXkenieWdV53piMUxO1ny+7KOMzNXk6XHth+WCWSlWeu7y9slEWRGqC7G7EenpjDfEr9HyV/T0bEFKOfm9D4IjQKa76jbnuuhrdlpMMSrq7b1Nn95vZwGa8Rha0UsMQwGKOvzi3F1NKndvXZhhE9I/ZUjgR4ToTRD25RatUSfxvGx1SKXP6y9uXjh0L+cp5uk7whrok2C7B32NiAufLQSRelXadtdEHItDRHKneGRBXezGwf3PLhlb042cblE/phqLGNu399DKtQYXXjSUYqHdJLtHYFghy4uysLEaGDgsd3cpv+Pjzvk7JT+FyIxs6YkeB8q7d8zIpSY2eUgDGcnrr2q/tJunYjTfMWE65qkI53vdDlepi1EC6xNgKQ5Skp0lu/W5CPtF8eOHdmhpN1cfpGbK3jClrif6IvRbPn/sCPD1j3eS60Teg5rEZ1sKzx/tIbYoZN/1yhgsziDRo7vOJoULwxFzvK5LT5GSJc+TWG1BeDY661DIRjeAmm5kNTc7lBRfdeKdxUpon0uW++uefx8o3nmg+DYgbeZ0/wSZwbAxunmG1AcPNtU8Z/WnyYS9V040RVPM2o5Rpbx12JGK7OakykCX5Urfk0/kPClf3TdvYS/WxA3fyDPNfk0by/gjV48h/tHTji0Xkvf4iCz0t9jAyk1kTBU23lXOL6c9PH+VIOi60dM8o68YzzGjWX5Pr0BQHNyzmq437W4vwJfsYSe7VhZ/iZC9RmoYCEoA22mWJxj9jOvpfVjRWaS3YKHhmkWwOlLWj9YkeIzr7js7vPc+dBJXzjcgBsRm1Ac2zGeu2L5sbHhyBo5p4DoF+8q97a5GOLjRF/hzNhEC/k0D8WAYfdsh1zZCS2DN9CRkKfypbru/gCri28SzF+nqybjeVR9HZfPgIE5bTnmc/QFeas4T27ndpJXFbOj5WjHzIO2Rl9Mzqs4JqrBSo3dAifuOqbLAO+BHbTPLdfGKs5UtJR4v1t3wOs4sSFY5r8uiLUirHpNscb9qTrkeWgFkvE0YbM9gA1mam9Cc3qPHyXEdW3iZLNl+gxik+MKkol3XijfGKpjc94taEtHtXjaPIDqr1TiW7AB3IskQeZGw8ollqL7VJ4nwzu/auMwFkhZ5WLe3WIZdusAtFHinE2MPZO94sR7k6Wj69tf9KXs4CVTtvUWbDqxvCbbly4V8R20ryL1nbTWx/Mbafexd++aVQybZozd4CvxlNbcUm9XpfZ0PgzKdk11QAeKFnSwfUtiD5DOfinh/6NBLEDd1KINtyhM8otxale2f3nmp8xT48yW10RG5HQl3mm6EV3asHvFppGmInepB1tMj7KCo59A4XYMS8Tsy6aEBIKJVkDI5sPIJ+OV7ngvw+lXVx+/+mC0AcJAAJVSDdxKt/GrNetJsyCc5Bo9YPXG1ynU9Nf3YUZ3/dxZafd1RCsLz8+II/yIPdiw+djlLb1xXjm0YBEHuQC9B8OVPsH4JAU41c4Sj9vI5521XaE/r7xt+urVTDIqaqmpGiLSIo0tu/NePHARIHs1zsCRCJ2pwZuMUnuMg4lqZVNQvvU1l7W4xCO4ZAuYA/AEb2IAn2a7hxuSDu78v0UTwmmVBntN7yy77mT6NKdYEhV0qOtgfFJeloX+hjHEy/AVKHsA5Mjbm6uIT2tKKQ2Ile4n3aPcv6YNpPtmRxpsg7P+r3THjnIH2DF8+KK+YUZ7oDP9jFFwlMae7UCaf0RHZPodzmQwbakOp/pqjVOHdpr3n2oqkzo1j1BorQYUSxhNz9gsaynW50UcXc56OMlvfkoJEB63+162yHNDoR3h54cWJBlBUheaI+D4tNrtZ1miMdfUb//nNLEjg8z6Hea+MLe4nngFGhubjcv1pmykRznZRSGgZcS3n0I8OlHGoSKZXa3X5bvoR9UpMpyOY7F9rasHA0Szp+hr6wBsh0fLoaY93RkTIjgUNvIomqbTjjDDOldKWaYqB4XTPY3MSz5r8Wmm+DExlZAS7lMZfKfHFmWIp2eqw2GA6e5Qw8Bm5dlEmWk11rehmxHGiaQ4QA0rkwiZ7CnvaiDo2h/DaLLxe+JjJ123k/4iPXKCESozmD1o9nh/+o01PI/ojHUJj9F8RkY+YZMpz+ZY5D30ZYAtXoRGWcQ7pVtrdXqa6IR/Y9v68exsxEzfTWJeJLUyWWd751v7s++wWk4QQGSMMneyvumkjCeyoFM6Yviy0v/rnMwaEfPwHN3bGIBkWE7OrbsOO0VNQton+vg/OVA7GmIsdbLPBkirvof5WKyWrFI/QUa4YPyDIgNCqUGMBYRheYh86djwqEBRGhSV+V9f68aUuYjdDf3hwZP1nX4MfHshWJmzZfd+KiNrPxtr8e9Oz03AX9pzOehk7PUCrCeGbnOjP2Jn++zEmv2KKMcUxUib6FjcWd7yS/8kRhctMBjIHWdOiWAN1djgSKLC3ZIF+R/49fdGvj5WHqNp4PLNev0ubWi9m31n69STtDw/aXBWRr8/NRhNibSE+1cL1OIryrwK7xB2X59dsjMg7rsdbepI73iQ+ygP9MdX1yVI4v+PyrwNN1gjlJ88NhLTXyui1EZoxLy1LYXUoNhNDa+OLb6rUdlMnRO2fV4XHtcf6/iJtdz625nKe3Rk0Gt4cQPw5hU9Q8k0vmoXSon2rlXgdD0VNk6RJ+6ZU2jGk5eLCeFNUqkv170o8amuWdFVvWvbDqrP5BLT2w+wIyTFWcvCXbYnttsyrAEtWqXuz/pNdJXXZ98rG/5u8nkwlu1kYww7px6tkmTsaH3mahhmNqNkMMB1Nprw7urnRx//d+p4VRKfmOrc6JlDTgvOHUXuslrPb1DyVAfKt+Xg4OwygoBV6hEZoLbnQmxYrnBsVdy6QeDarQVOq2PWKoC42GMIW3cGuBP0f9+by/vkc3D0YFi92LdJyifNVhW29e2i5lSQ8zOzM/JFkqZMGS+n5kxm3ukm4uoGTfqVyak78kLcmYKGZZ7M2DqOgcF4poxGGewEAh86Zfs6UtlHs2WFk6tq71RUO4T57nzAUcZ8MX8A1TdgT5Erh6RkfPbBYNG8xjjWKjFjKvjdCGvt/lXqOKqcZ+GPpdYeqZXiSekpIj5zXs8QIPTyyekFhWWpWcHmf/TwjVbxXsprFUP56TnZl7JnUB1GUTElslATjzerHTa+XOVvbhefEuKbkKpvBnjviqF3V9M9Cxuqq1CzYS22COptTrtwh+r6MFvoIg5L6J1VOheGO9LlsTRyd2GfG6/lhRM9/wAtgWqY3Owf9X7CTSDQ/cM2CElqimeoeKqaaCwgNPlzxJaL1w4scMGyXZibnzxwa9h46v1uQxBSh279qTtDaOX5CSwiBW8Exau62UGD9SqXiFvpLVGSt0NngPN9dvLoSEwoz3N491HRz9cYrJsUz7vjBOQCgXN3uQF5lW+3fc/u2HZ3eAccSaUfi1OHypRqLx7W6ZJYfSl1UVGQevQictm84+g6wiRKD++yvPFN4Gxxx0gEcA2EWaXYY1R+ZOscQImxcDV1gn8OFUdnRrd23WlXcmntNUDR42eYfcpsJi8t/mwmI9cxlDH6e+SvrQf6k4xspXg7qOTvMMdH5XCqGhYeXyebS+uRlejpWmcod29uHHJZtvkxjYXD6gVbeFPk0b8/tL/togCc1YQgm+RQVZoaadb/qrtOaH4gHZQWW88YZxelrbEzAEP/bNpXvE7PlW32C3f5xP2YNXtI1g606qVMnJWnrH5o68ES4mCCIthF4kpnqWKaZxb1O94VXAa8iD+f5gp3tOweG1lUr4lP3ia51DQiDB1bVum/d1BH+xK7UQdP4poMl4ZE1o6D8gKiRjOHToav8gUcJ5wNUIaYAIuZvr41zAXFdCKpLWZtzfr22nFRSHVh0U7vF3LUQ1NAVNb8wMvn9mdzTMZZI6xfvEDdOqwezW7rV0wCQSRSkI0dU9CSNBaSE9E5Zh05QgJhGMY6M3WTikHiFrv9+0xXfSV9eivZ7FDEd+Nm2rPCLy3v48eti9/HFfWN261bTDjjILPeMoqwYZypLi1dfsnHyNDz19GhcaDR5hV8yoUanrP77fJQd2sWT2aoUnYvZSx/6db4VxafXRmygR9XYMtJlKkYXTbPsTeg44bsOdiVSQ8akutWysV2k8z83OE8Ix3fM8me5GfrnuICgmng5X5qBiPY8sZ553qKt8Caqsrn40fC38VxU4mSCMDjqW4b7BLahRUQYyjUopU973UlHHlmnBdRaYfQpQUbOkUpQ3pzlbpmcd4nUmVt0SzUERGSLwN6ZJdpJZmHMzdJChGGMEuZ3QVnVZzv5VHaxViIuDqE048CAi4FevpvFD85dcxV+M2vK4ApkprEmXF80ocDkuPHg8JXHLSilx5XUVBwr+phSlGA6MYWBgg+8w9k54fa4k98V5uBSMm97beAAAiYtVr3PUr/RJgLg9JQaUpJZpvgLdnHbkXaXQ9ogbUg8draZk/Od81kzAakuk14JALMy88OunS7STKFA8jzv5/trSYxQt30FK4xGR1f7omd/xW2BYUkZeObjW+enODTzb2NYMYQsFHZlsy251Z1GfoNaHbtsJKL0Xd8jxn4BXQLm04SGESHvnXdpxbmdJLOmav3X8ZpPUybiL/hxEjsyiWX2KntqroK4iUXyoaXf/rrIdIE+Av7C/rugx1UzISRtoa1bjOQJWAS48jxEnGzbnxCdt7KqfqaHctRSZrxZQIdHScBkZpEjLGK6XFg+glW1th3hmjdttXVNZ8fzC2tamRnd03rbnu0kLrJPHObdI3hX0n3j8mEwwO1hj83wq2TLAZdnwJ6NUzDOAjWJzhWbp73GDJsAmY4uzFJr+ek6bthzbgkKni16WWhsTOVo01ICKJ8mBmPLLaVSPw95f3TxartHcCwQCzSftzp7Fba3INrRfP5O8iS1tPioCiMMS4CqxWBzjBSivtoFRXkZp1CHcj5XcxvwfYac2f+4dtyk2h4CAvcbz/pJorb8Cy8OsRjhVN58ZaO85xegM1eNWKEhtb/7/bUdq3/hq/HsC3acFcnsGFMoN9hQhsaCN7ZJYdSm98wd9J8WE9ovpfL3Vfn9fjFEjtKLJl0P7TZtLWyW1UKRcQx65QlpsWdUice+STZHct24TdTVQL9NHT2Pc1aald8yY28VpAcxvOJwfIJTGcqINlDZlKNqYe+kSYptfiw3rhatvl10gNqfBp+xkVPj0NPu6KOKBC4AFaazcHnjYEYXZO4+Cy206B0FSag9FsDxtc+2KJIG9agt8JrrrLn7bfty/GN+o7cXHuMvam2tyjtkgPYVxKckd7rFxqEDoywNPLeGJtyeta0u1H/53Z3+RDDmloePHkpnwX8wxb02lHs/Q+5qQl+bJ1O7VFt49Ku6/Pd58STIWFqTlVSUhKV89df0ISA3HVszLJe7SA0qAzKSUiZxuSwwAscWpBNVZW2DiI/pHJFQ2iSxn0BjLJiJkvi6kaCDsq7JzsvTNkLwZGTLxnkPfQ+syDHzULCcxoycLi36UoOV9iyvc4uG34pzaeIdH7XskT7hwXYCET8YCMztMBa93pVf8RGl3Ty+jTnzf7tOP6/ncrgTZva26+E08SwOA8cO+3+lEFK64cGZl0FpSmD31P00yS0PHRIrgY++6MNoIvS3BGo1MCbFsXO2iPWLvE27N4V5puSAM+Hrv889rz88H1zj+wEI6kxjaKZafNgBAjSFGwbAyfPH6gplYmOPgyzcTesmB4RaHpgYk5iu+RDYie2sTOmfrMRunUYuRPA/nzO6tAlfSeHwb8WlzilhCDn+6+sKTuumHIqp8ouAZYxK4zRUL8U8ZBfdptxaK1ffrx71ZDVz1oxzlDfEWM0LHl0ve4m6a1rGP1BbYSzC8itIDbvRysGCD3u1S4M8mOmevo+kWl2WeYOT4Ol0CPRhbEYXYlRqXWZh0Taok5J8S623d6wTuF9NfNYR1iw/17/5uOHCA9SWH7mK113lBEkguCyQzFVrCxuQbGsm8cxHvAe72aswEZiRDF472I7JqqUA4Qc6zqmUmcyHDJ9xBqm87XGhLxyia+ggGGxAKTZp85rJ3buu1KxP3smtIwWm+bOqbjL/VV8tfcwnzG6KhWkq1dpE08YVOSI2OwGsoRZgxg787mBYNt6rms09GnA3cLtwlK0CJdbEcBb1pby3yPwgoWc65cqZuulkMJKKtvzeyrHm3aMseKcunPub6SQnpTCzvDhwOy4FsAHUu9njCpcWtMRYryGGLViExnPiPA+k/aeduQkXeDiu93KX6Ah4c2f1pVs/Bgx2/ExHTwCPsywoZiutMjTuoikeTLMGC5jX8ILmYePBuZdW7fuDhjYtiVN3zHIIi5Rrmk3wGucjsc3RhDoVkVHFEQ13VE72WX+NTENYaekUj1yk6NwC8RBuHUDuyY2pPpjc34vaIb3M856CXDaUUEl4P3JSwnbqEuzjXaJ8kt7urNAvgFFebmnyY2VvnFnt26Mub6FhZGPcY7BuvyoFNNpoADY9vyjTOTzq5p1O381x78zpy81jB8VuS416giFXr8y1/KydIAoLR6ovFGbr6f3+/8Ic1NxKiUtJZ1uJPQuzeVx5IvTiamyAqOnDMviomB+42KmejycaOc2lH3ZfMSvf9gr3RDXF3ET1bLaFr3gHndPzyWGB/iMnyvJ48Mwzq3cq7CYXHN9Y8HszceUpXoS4CEJS6gdSqdTuZpgdT5BqqGwQp+zdeNDT2yNjjVGiUkYIOBjykHCEdjAF0K/qeG5Nfasiwieq8phAGJPc0C48tartyFqY3VwfAc+dQGBFbqzHBQ92gSelRZu5eUbNyCeiUMOSiF0CXEITaC4eQF9nWeeMVeYxSvABqDC+/pa5uIw5B9kEdqaaeBCDy5NY23pcOhoQb3FY6E+A8n8REAnJwVuq2704iXmJ61nFxOZNhog6TxxAOPlODTDcd5Qe6TOXVvfXUPNZbhxa53ea8FMedJs8WBwOUZa1FUnMhIEuULBWtSG5iPSzq8hsWYGuBwj72UeiXTAHwv50kYxg/FiZYlpYqHf7UiFsz3TOkrsB+QiBO4b5lLRVb+AuZ/UlIr5ygs1YP1UOad+c/Y6eV8wLPPy9RFH7fOohO1vlgSvu1lm1PNOOesP1IYYNEcsp3lc9T+mm965eWsLOGpqUiSc//oA3Ltog5qJzon0QUCshbBDli+kCNLcDV/qnYWudYik6ScxtuEV4zFpHgfDTC3DoceRgNUTrV64fiKjebJoT4f3Zqzu6jvwARtMLSaKVfoNQrkXC3j3mniuP/mjh8iCuZHiJUHLPOgDt3jOH5Q0hnyJUKZl7WdLfXTJlA1axFjXKq961qXB78o4ax/bZ1qidmdGb7mDVrkZAVu/049iPdzTvZMTbj/3wthpQjQDm7O+BFOVID9iia1F1qpEdknA7uCfTzqcF1Q2HiM9PHG0AXQ+N81uFHkwgiOQnKEEryyyI+Br82oUYW8RaGZUAL2uu52ptV+cR9UK1Gs7FNmSBfM02ubHq7iapWufv+DImAhDOMCKdF0iTKGbjuRwo+q2QV6zN1Ml9MnuT3uj9cLKAI79w5rdP//YaWv7Hml006kjU8dmzDH+3iAc4u9OGb+vmt8H1bottl262vR+FAVCmIK2FbjYtNvmexzdm07HqYOqWWL/wBXYR0reIkFJUMSKylgC9BbmYZkmvVAIQSoI1wVqooNLAu/SKxna0Hxnisg7iD9kpg+H5iBJ+dBE/WJostPSBuf1wg2RWYibjXs3vw6irWzTlJY9NHRjLzrmFvTN2ZUwi5FeSz/c3PVSMkhqxsyqjt0MgjXjdL/1ispjLIlIXQaIi08ydmbkVBwjI0kOp1mpoHh/+ow/O3G1pLvbo+rJmGNrhsnoFaWTJSVT2yYX22uiydj0s3tqUUXthf86UEk3Ud6bxcFjALclRi5VjN4eO35Dj8w+dQWw+gS2pq9ZKTntOF5Y9/KQmtbrxTTpDt2xJ863SN76bqzENn7+acyr0Qt3zMOgOwkbJnuUOEGamyw7KW9VBXG1/jizzZJ/6MlYEAl264GaAPyVSIrYvsjEKGFGO72Fy4PMObBPbGj5oHtjpwlZGlMgEmtiCAWhVzT5VcE1yoxSdakYkxtmjLoTUFiVxG4qipNuzilQaKQBXqjae+VRNryxHGK1d5Zv94Zt74ctGK0F8TTyYAvD5L5t/OHtnOVT3zTNjBqpCYhd5unqmZy5acr0u1yfnYjgf3fHvIwJjm/1hY0ZIdwJWQyKCg8XWK1Ovd3uMzrX266y6NaX8z3yiLm29HpRBd/BN5Py3R7Ubq973SBIUVgYKmTYXxnacyRHNk9r1xoBCcGk+VDpmVHL5cGpy3kRxMW8fkJFjMxNn7CHG9kroypZgD/9cHlamS3D2pIpzi31GqtNtyy4aXnBqy2XZTjzB1+stU4x5xp8dES12VXc6KyJPnViys5FX61LTuLTqUGN85Vz7PiSUc4j7JBtm7IXU/DdRuIHYWWKdoystQsoU1RuXR4E01OhutWhsatbnXr0OD6Qwo345xreaXUZOfTDuE6r3PyWi0ROa3TiUOON4/R3l16p3v8fWWSaC6EYZ64ZDU0zUZnzkQZUAnttv2OPv9Bxk9ytRoG3fzKr+KVFs2H3YNfYXs7OCyzixCevFS22jItpu1fMEnNx+TK7D8kOdUzQbHpPr3pEC8R0UwMvhO8JwY+eo86aBT2nw5AbsXZ1CTrNGsHt8g86lZsiV6DRacM/X8vIGS8VfG3kP1+GXuN/YiwyxC9P4YfPG4jRScObJjSZiXIHLAasBCWDR/IM9cqPuL5KluUB9OVRWQFsOU2WhBhHs+JosmQ3UThdnAmEML6jo2vKal6V92yfYit40RbfVph1RRPSn7U03Mv1U6bLlnX3AjqYD/+HJb8cjK2ByfoLxwczy67nrUTkHn7x/y+Q6iaS6o18inEtE7VmBPrI30xUuUmJoSoTdTtRkMfZvmPqzYOJQj0JHNuHyce33QCFNQiwVmK30gp3vw1me45P+7Hnham1mDjDomMjGIDHHv7s56QiXgfz99uCrzMDD9ceKEABgcSEToF/B/aCpQs4F+VQmAbbCEKaA61j4Vwvsm0hnP3AYK/Shs66h8jXj6mzsgSsGkLUKockJaO1XF4UFOYRk9oKbLuahrATkTiEmdnIAA6VtBGOT3faRXMaC9fCFn8bVRJVdCe9mLU5dwIJwJHVO7Ae7lmkBHJYMC+zRXbejte5Ho2gCPdU6NWS9UfPAKHKci+cRIJUNxOVfXZJMM+dR4qYElX0/3qQv3vHa4P8lgfHlSkoLbPWtwPjQ/4xWULA9Vrg7lmC/7FyeRU+0FPHNKUQTOy1rH5fpGEKc79JDJYxzYVekeND3u4mHLAaf2CWwIhrVLibYE+4fwwNHTotc7gXAQQLaQ616LuBTYmzHF+57vqU40aPeHapoDYzqTwkdsIvirqoY+TXVuGFRIcWCsYymrb2gGTXQl71nUVHQeu0U8SkFnAabB+WswiO1I7QoUItZWw522etpqExuYBriaLgFHNrhkoT+0O7C9q3G/AicZ2+eyhJLEyOxa16dFExgQZimyhyH061hJvWlCGbzL4cK9+F46K3yUWd2+ip92NZhVt/24GUjUzI7nh4oOw2nfhbxgFj4uxtLSbGho+t+BHcgfY7mazCqNd57X1Q3Mr1gqROTQxwYugD4RVhLPI9Qc1kWEt6ounCuD1ZVXrr4Jp/KfK9FTSVyTNq1J9/wADnvpQowI8O/shpShNG2fiwc4kCRN3Ovs9EoQVDFmhmG0CWi2xKycIN4KZ0I96k1OmEwBzBAN0VeNUlhQdGYj2+uz/xl7wNiq3sUGS90Y7w0rXdO7qqq5tRi04ofh7jn3/GmTXtYfYmkVDKJlSbFX510cPLui+GtPOYmqxvoAMbzNytLrNwMwm1b5m0/LAAL5ab9WrAB8tc1tTvUQY862IQbwCbCjbYs0P4EVbvZ+jheFrd0N8wv0wavWvZcVKpdcxjJ6J9D1pHz/jT1wf1WvuV8qbpl+tB68DEBXcMO/U0jgx3VB0LLr1W+SUYp/RhH+gLwB6AngAjj2qruCYsqSrhyfIQnspfwowK5JcqPblj4XK9sMmdSzKCoB5hSTwVnowBPiPGkxNKMsJY/cKSuCA8GfV8Rsi9vJvNIsgZL+IuXZkoLMk/wpO5XXgqq/iM3Jc8ADIMPrUgLClf4cl8xmfkJ68ge6lQcANghdsM0AVQQQpk8/47+JDMBgAA/bE8pzIBZT3t+L7Clv9rti+zcx3IPS+WJ4sUndGehYvrCPu/0gIFeLZ83Nt/foxvt2bBhrioC32JoNTuGOxekXfj527efvfxZTOCF8/QQ9HTOcHEIZjPs8be9WTG5ujQ8viuV5OPbWxxOuZlHjVnTkDe2T5H+NI5eShF0yV3cn71daQ2r7cncR4c+Lu7j5+ch7x+mLZ0dZkOrY8bO7sgZVvKbk/MaYi40+PcC0NbawpyPe2y8et0hmi/Ps+mmIoHqQQgAADS8HDVS09CBf114boAFz59585DYJPXbp795i/iz/ckZ57ohAIG+DwAVZxrY34fsnC/P0DHOdvNHThv4C8A0GcA+J3+3BV3O0ZnlesfMh9rndvREkt6y7ZHLu5/QtRcRbkSz5Bku/64TX/p/FM4EyWu5JvBgF7x0KpRfZmjWzyCXNRTPmCLiGnusjkPSs3F8HCu/lzU0vxAah201LOCRpk73Wli4wShL7K3J0MzUEDOBgDTGZKXYweg9Y3FOJaM45GIcc+dMWPzOFGhk0897pVkxOrqtuCP1xwaMa5MN1b27rU0Ubb0KyLyLQBkgtbm28Q2APplbMQmycx02vkL53yFewnAsx06H94vjl3f7JBzNUwvjl8E+EM8oUntezlvmxzQW4zK9haYtb7rTBb1AZeYRyxXAPA/PDqHY37PRVvnh+7ntxtdLgBwqcYlsCn9HbjIa8FLHOgTmWoAWGwkCGcAIFWUmCLV9wOAzkW3L/+yoaJCazjgBkC/TZIOaE2UV6ND8ZkViefizIlQhx3P4y9vcjl2eLEhTtJVAEDo3e6NjekfrS42X87JEwtuR4JugE5gCAAD0C07OsS2FeW5kBq6gSEA1aYPwjn8OHfyROQ6rRlK+E5gCACDTgUHkOAQ2lSUW8I/h7qBIQDQNYsYIspSA8CmfSwzNtVBTQDYMDShSHVYy+MR9H2owP/iZAvlRsT2FMV8eKPtTZT+EPo+ZHPn73Ss1L8BoL8VsVR2jRFa7r3wNzXS0QF6h7IgGQCo7xZZSEccyHANAwDQY0upOAjWruJgSFPFIUJoikPZYxbXYsMeakPfABBLJSsPnatUEYV0LNNdFJU0xX0rFJBRlbDQ0HeuHDa8RsWbh4BElVipIjaOnA87hZRAtHCUNnCN7IMMKJynXEHXNBpFY1dnSi4CERuA3hKm2BQbdCtS7Ejh89DB/pR0hevAUoEy7ZCZIA0hTUdF9ZVsComUq2yKRoRFgselGqI152rTCirUoEqwKlgSvVLtXiXti8imQNVM92I5Us3Qxg81CJDN81JqiHiOio2sNhSVnFLxoLciLHKEBfLMyUtFcFXUaLKHXAXSeKLC9vbsKQwPA0s4MRb31ZBHbZjtCgDjRv5rwIX3zZ/GtH9L5nVHF4weOAR9SChoBjAMYRkxZgLHlBlzFixZsWbDlh08ew4cOXHmwpUbAncePPv4W4iIxIcvP/4CkAWiCBIsRCgqGjoGJhY2Di4ePoEwQuFEIkSKIiYhJRMtRqw4cvESJEqSTBFgYFyjJvv1e65Ztw7rbTIREKDdLQ16fPRJl1ZH3fPBkM2++OyrMducctK0FEorpDpDZclpF5x1znkvqF1x0SXbpXlvpf9cdY3GK2+0yZAu88zD5xiRK1/evXcdFytSotRLZSqUq1StyrxRtWrUqffaW3u9s9OsFgccdMNdNx1z3JxddtvjekCBHWZs0WkxtEDaOjnPvwFRrVP8Nt2rQ2NC/4MvpPWTmeCDdsSety8AAAA=) format('woff2'); }
+  /* ==================== IDENTIDADE ROTA LANCHES ==================== */
+  :root {
+    --bg: #ece5df; --panel: rgba(255,252,249,.93); --solid: #fffdfb; --line: rgba(48,14,14,.09); --hover: rgba(140,16,30,.05);
+    --text: #1c1313; --muted: #7a6763; --faint: #ab9792; --chip: #f6efeb; --field: #fffdfb;
+    --accent: #171111; --accent-fg: #ffffff; --red: #c8102e; --red-d: #8e0b1f; --red-l: #e8324a; --ink: #151010;
+    --shadow: 0 22px 60px -22px rgba(60,10,14,.42), 0 2px 10px rgba(60,10,14,.07);
+    --script: 'Yellowtail', cursive;
+  }
+  html.dark {
+    --bg: #0d0909; --panel: rgba(25,16,16,.9); --solid: #1d1313; --line: rgba(255,228,222,.08); --hover: rgba(255,90,100,.07);
+    --text: #f7efec; --muted: #b49d98; --faint: #7f6964; --chip: #2a1b1b; --field: #221616;
+    --accent: #f7efec; --accent-fg: #160f0f; --red: #e0233a; --red-d: #a50f22; --red-l: #ff4d61;
+    --shadow: 0 22px 60px -20px rgba(0,0,0,.7), 0 2px 10px rgba(0,0,0,.3);
+  }
+  /* barra lateral = o escudo: preto com filete branco, item ativo em vermelho */
+  #rail { background: linear-gradient(180deg, #1b1414, #0f0b0b); border: 1px solid rgba(255,255,255,.07); box-shadow: inset 0 0 0 1.5px rgba(255,255,255,.06), var(--shadow); }
+  #rail .rail-btn { color: rgba(255,255,255,.55); }
+  #rail .rail-btn:hover { background: rgba(255,255,255,.07); color: #fff; }
+  #rail .rail-btn.active { background: linear-gradient(180deg, var(--red-l), var(--red) 55%, var(--red-d)); color: #fff; box-shadow: 0 6px 16px -4px rgba(200,16,46,.7), inset 0 1px 0 rgba(255,255,255,.25); }
+  #rail .rail-btn[data-tip]:hover::after { background: #fff; color: #171111; box-shadow: 0 6px 18px rgba(0,0,0,.25); }
+  .rail-badge { background: #fff; color: var(--red); box-shadow: 0 0 0 2px #151010; }
+  .rail-logo { margin: 2px 0 12px; filter: drop-shadow(0 4px 8px rgba(0,0,0,.45)); position: relative; }
+  .rail-logo::after { content: ''; position: absolute; left: 50%; bottom: -8px; width: 22px; height: 2px; margin-left: -11px; border-radius: 2px; background: var(--red); }
+  /* títulos dos painéis na letra da fachada */
+  .ptitle { font-family: var(--script); font-weight: 400; font-size: 27px; line-height: 1; letter-spacing: 0; color: var(--text); padding-top: 2px; }
+  .phead { border-bottom: 1px solid transparent; position: relative; }
+  .panel::before { content: ''; position: absolute; left: 0; right: 0; top: 0; height: 3px; background: linear-gradient(90deg, var(--red-d), var(--red), var(--red-l), var(--red), var(--red-d)); z-index: 2; }
+  .glabel { color: var(--red) !important; letter-spacing: .09em; }
+  /* botões */
+  .btn { border-radius: 11px; }
+  .btn-red { background: linear-gradient(180deg, var(--red-l), var(--red) 50%, var(--red-d)); color: #fff; box-shadow: 0 8px 20px -8px rgba(200,16,46,.75), inset 0 1px 0 rgba(255,255,255,.28); text-shadow: 0 1px 0 rgba(0,0,0,.18); }
+  .btn-red:hover { filter: brightness(1.07) saturate(1.05); }
+  .btn-accent { background: linear-gradient(180deg, #2a2020, #141010); color: #fff; box-shadow: 0 6px 16px -8px rgba(0,0,0,.6), inset 0 1px 0 rgba(255,255,255,.12); }
+  html.dark .btn-accent { background: linear-gradient(180deg, var(--red-l), var(--red) 55%, var(--red-d)); color: #fff; }
+  .btn-soft { background: var(--chip); }
+  input:checked + .tgl { background: var(--red); }
+  input[type=range] { accent-color: var(--red); }
+  .inp:focus, .zsel:focus { outline: none; border-color: var(--red); box-shadow: 0 0 0 3px rgba(200,16,46,.15); }
+  /* pílula central e toasts */
+  #statsPill { box-shadow: var(--shadow), inset 0 0 0 1px var(--line); }
+  /* marcador da loja = escudo */
+  .store { width: 40px; height: 44px; border-radius: 0; background: none; box-shadow: none; filter: drop-shadow(0 6px 10px rgba(40,0,6,.5)); }
+  .store svg { display: block; margin: auto; }
+  /* modal */
+  #modalBox { border-radius: 22px; }
+  .brand-hero { margin: -22px -22px 18px; padding: 26px 22px 22px; border-radius: 22px 22px 0 0; text-align: center; color: #fff;
+    background: radial-gradient(120% 90% at 50% 0%, #d61a33 0%, #a3101f 45%, #5d0912 100%); position: relative; overflow: hidden; }
+  .brand-hero::before { content: ''; position: absolute; inset: 0; opacity: .09; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='60' height='60'%3E%3Cg fill='none' stroke='%23fff' stroke-width='2'%3E%3Cpath d='M8 30c0-8 6-12 14-12s14 4 14 12z'/%3E%3Cpath d='M8 34h28M9 38c0 4 4 6 13 6s13-2 13-6'/%3E%3Crect x='38' y='6' width='16' height='6' rx='3'/%3E%3C/g%3E%3C/svg%3E"); }
+  .brand-hero > * { position: relative; }
+  .brand-hero > svg { display: block; margin: 0 auto; }
+  @media (max-width: 900px) {
+    .panel { top: 66px; }
+    #statsPill { gap: 10px; padding-left: 12px; font-size: 11.5px; white-space: nowrap; }
+    #statsPill > * { white-space: nowrap; }
+  }
+  @media (max-width: 460px) { #statsPill .sep, #statsPill > span:nth-child(n+2):not(:last-child) { display: none; } }
+  .brand-hero .script { font-family: var(--script); font-size: 30px; line-height: 1; margin-top: 8px; }
+</style>
+</head>
+
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+ <symbol id="rl-shield" viewBox="0 0 100 112">
+  <path d="M50 3c-11 5-25 6-38 3-5 0-8 3-8 8v38c0 30 19 46 46 57 27-11 46-27 46-57V14c0-5-3-8-8-8-13 3-27 2-38-3z" fill="#131010"/>
+  <path d="M50 8.5c-11 4.5-24 5.6-36.5 3-2.6-.2-4.2 1.5-4.2 4.2V52c0 26.5 16.5 41 40.7 51.4C74.2 93 90.7 78.5 90.7 52V15.7c0-2.7-1.6-4.4-4.2-4.2C74 14.1 61 13 50 8.5z" fill="none" stroke="#fff" stroke-width="2.6"/>
+ </symbol>
+ <symbol id="rl-dog" viewBox="0 0 60 40">
+  <g fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round"><path d="M22 3c-3 3 3 5 0 8s3 5 0 8"/><path d="M30 1c-3 3 3 5 0 8s3 5 0 8"/><path d="M38 3c-3 3 3 5 0 8s3 5 0 8"/></g>
+  <path d="M6 27c-3 0-4 4-1 5.5 6 3.5 44 3.5 50 0 3-1.5 2-5.5-1-5.5" fill="#fff"/>
+  <rect x="3" y="21" width="54" height="8.5" rx="4.25" fill="#fff"/>
+  <rect x="5.5" y="22.8" width="49" height="4.9" rx="2.45" fill="#131010"/>
+  <path d="M10 25.2l3-1.6 3 1.6 3-1.6 3 1.6 3-1.6 3 1.6 3-1.6 3 1.6 3-1.6 3 1.6 3-1.6 3 1.6 3-1.6 3 1.6" fill="none" stroke="#fff" stroke-width="1.1" stroke-linejoin="round"/>
+  <path d="M7 20.5c2-5 44-5 46 0" fill="#fff"/>
+ </symbol>
+ <symbol id="rl-full" viewBox="0 0 100 112">
+  <use href="#rl-shield"/>
+  <text x="50" y="35" text-anchor="middle" font-family="Yellowtail, cursive" font-size="21" fill="#fff">Rota</text>
+  <line x1="10" y1="43" x2="90" y2="43" stroke="#fff" stroke-width="2.6"/>
+  <use href="#rl-dog" x="28" y="45" width="44" height="29"/>
+  <text x="50" y="89" text-anchor="middle" font-family="Yellowtail, cursive" font-size="16.5" fill="#fff">Lanches</text>
+ </symbol>
+ <symbol id="rl-mark" viewBox="0 0 100 112">
+  <use href="#rl-shield"/>
+  <use href="#rl-dog" x="17" y="30" width="66" height="44"/>
+ </symbol>
+</defs></svg>
+<div id="map"></div>
+
+<!-- ======================== BARRA DE ÍCONES ======================== -->
+<nav id="rail" class="glass">
+  <div class="rail-logo" title="Rota Lanches"><svg width="38" height="43"><use href="#rl-mark"/></svg></div>
+  <button class="rail-btn" data-a="panel" data-id="orders" data-tip="Pedidos">
+    <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2h12v20l-3-2-3 2-3-2-3 2z"/><path d="M9 7h6M9 11h6M9 15h4"/></svg>
+    <span class="rail-badge" id="badgeOrders" hidden></span>
+  </button>
+  <button class="rail-btn" data-a="panel" data-id="boys" data-tip="Motoboys">
+    <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="5.5" cy="17.5" r="3"/><circle cx="18.5" cy="17.5" r="3"/><path d="M8.5 17.5h6l2-5H11l-2-3H6M14 7h3l1.5 5.5"/></svg>
+  </button>
+  <button class="rail-btn" data-a="panel" data-id="zones" data-tip="Raios de entrega">
+    <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 12V3M12 12l7.8 4.5M12 12l-7.8 4.5"/></svg>
+  </button>
+  <button class="rail-btn" data-a="panel" data-id="money" data-tip="Valores">
+    <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="6" width="18" height="13" rx="3"/><path d="M3 10h18M16 15h2"/></svg>
+  </button>
+  <button class="rail-btn" data-a="panel" data-id="history" data-tip="Histórico de rotas">
+    <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5M12 7v5l3 2"/></svg>
+  </button>
+  <button class="rail-btn" data-a="panel" data-id="settings" data-tip="Ajustes">
+    <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1"/><circle cx="15" cy="6" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="17" cy="18" r="2"/></svg>
+  </button>
+  <div class="flex-1"></div>
+  <button class="rail-btn" data-a="theme" data-tip="Tema claro / escuro" id="btnTheme"></button>
+</nav>
+
+<!-- ======================== PAINEL ESQUERDO ======================== -->
+<aside id="panelLeft" class="panel glass">
+  <!-- Pedidos -->
+  <section class="view" data-view="orders">
+    <div class="phead">
+      <div>
+        <div class="ptitle">Pedidos</div>
+        <div class="text-[11.5px] muted flex items-center gap-1.5 mt-0.5"><span class="live"></span>recebendo do iFood em tempo real</div>
+      </div>
+      <div class="flex gap-1.5"><button class="btn btn-soft btn-sm" data-a="new-order">+ Novo</button><button class="btn btn-red btn-sm" data-a="plan-start">Montar rotas</button></div>
+    </div>
+    <div class="px-[18px] pb-3"><div class="seg" id="orderTabs">
+      <button class="active" data-a="otab" data-id="queue">Cozinha <span id="cQueue" class="faint"></span></button>
+      <button data-a="otab" data-id="route">Em rota <span id="cRoute" class="faint"></span></button>
+    </div></div>
+    <div class="scroll flex-1 pb-3" id="listOrders"></div>
+  </section>
+
+  <!-- Valores -->
+  <section class="view" data-view="money">
+    <div class="phead"><div><div class="ptitle">Valores do dia</div><div class="text-[11.5px] muted mt-0.5 first-letter:uppercase" id="moneyDate"></div></div>
+      <button class="icon-btn" data-a="money-rules" title="Regras de pagamento">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1"/><circle cx="15" cy="6" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="17" cy="18" r="2"/></svg>
+      </button>
+    </div>
+    <div class="scroll flex-1 pb-3">
+      <!-- Resumo -->
+      <div class="mx-[18px] rounded-2xl p-4 text-white" style="background:linear-gradient(135deg,#0f172a,#1e293b)">
+        <div class="text-[11.5px] opacity-70">Total a pagar hoje</div>
+        <div class="text-[30px] font-semibold num tracking-tight leading-tight" id="moneyTotal">R$ 0,00</div>
+        <div class="text-[11.5px] opacity-70 mt-0.5" id="moneyPending"></div>
+        <div class="grid grid-cols-3 gap-2 mt-4">
+          <div class="rounded-xl bg-white/10 px-3 py-2"><div class="text-[10.5px] opacity-70">Entregas</div><div class="font-semibold num text-[15px]" id="mDeliv">0</div></div>
+          <div class="rounded-xl bg-white/10 px-3 py-2"><div class="text-[10.5px] opacity-70">Km rodados</div><div class="font-semibold num text-[15px]" id="mKm">0</div></div>
+          <div class="rounded-xl bg-white/10 px-3 py-2"><div class="text-[10.5px] opacity-70">Custo/entrega</div><div class="font-semibold num text-[15px]" id="mAvg">—</div></div>
+        </div>
+      </div>
+      <!-- Regras -->
+      <div id="moneyRules" class="mt-4">
+        <div class="glabel">Regras de pagamento</div>
+        <div class="group">
+          <div class="row"><div><div>Diária</div><div class="text-[11.5px] muted">Fixo por motoboy no turno</div></div><div class="money-inp"><span>R$</span><input id="payDaily" class="num" type="number" min="0" step="5"></div></div>
+          <div class="row"><div><div>Por entrega</div><div class="text-[11.5px] muted">Cada pedido entregue</div></div><div class="money-inp"><span>R$</span><input id="payDelivery" class="num" type="number" min="0" step="0.5"></div></div>
+          <div class="row"><div><div>Por km rodado</div><div class="text-[11.5px] muted">Opcional · use 0 para não pagar</div></div><div class="money-inp"><span>R$</span><input id="payKm" class="num" type="number" min="0" step="0.1"></div></div>
+        </div>
+      </div>
+      <!-- Por motoboy -->
+      <div class="glabel mt-1">Por motoboy</div>
+      <div id="listMoney" class="space-y-2"></div>
+    </div>
+    <div class="p-[18px] border-t grid grid-cols-2 gap-2" style="border-color:var(--line)">
+      <button class="btn btn-accent btn-sm" data-a="copy-summary">Copiar fechamento</button>
+      <button class="btn btn-soft btn-sm" data-a="reset-day">Zerar dia</button>
+    </div>
+  </section>
+
+  <!-- Raios de entrega -->
+  <section class="view" data-view="zones">
+    <div class="phead"><div><div class="ptitle">Raios de entrega</div><div class="text-[11.5px] muted mt-0.5" id="zonesSub"></div></div></div>
+    <div class="px-[18px] pb-3"><div class="seg" id="zoneModeSeg">
+      <button data-a="zone-mode" data-id="auto">Automático</button>
+      <button data-a="zone-mode" data-id="free">Mão livre</button>
+    </div></div>
+    <div class="scroll flex-1 pb-3">
+      <div class="glabel">Local da loja</div>
+      <div class="group">
+        <div class="py-3">
+          <div class="flex items-center gap-3">
+            <div class="w-9 h-10 grid place-items-center shrink-0"><svg width="32" height="36"><use href="#rl-mark"/></svg></div>
+            <div class="min-w-0 flex-1"><input id="storeName" class="zname !text-[13.5px]" maxlength="40" title="Nome da loja"><div class="text-[11.5px] muted num truncate" id="storeCoords"></div></div>
+          </div>
+          <div class="relative mt-3">
+            <input id="storeSearch" class="inp !h-[34px]" placeholder="Buscar endereço da loja…" autocomplete="off">
+            <div id="storeResults" class="absolute left-0 right-0 top-[38px] z-10 rounded-xl overflow-hidden" style="background:var(--solid);box-shadow:var(--shadow)"></div>
+          </div>
+          <button class="btn btn-soft btn-sm w-full mt-2" data-a="store-pick" id="storePickBtn">📍 Marcar no mapa</button>
+        </div>
+      </div>
+      <div class="glabel">Raio de atendimento da loja</div>
+      <div class="group">
+        <div class="row"><div><div class="text-[20px] font-semibold num tracking-tight" id="radiusVal"></div><div class="text-[11.5px] muted">Até onde a lanchonete entrega</div></div>
+          <button class="btn btn-soft btn-sm" data-a="radius-edit" id="radiusEditBtn">Editar</button></div>
+        <div id="radiusEditor" hidden class="pb-3"><input type="range" id="cfgRadius" min="1" max="15" step="0.5" class="!w-full"></div>
+      </div>
+      <div id="zonesBody"></div>
+    </div>
+  </section>
+
+  <!-- Histórico -->
+  <section class="view" data-view="history">
+    <div class="phead"><div><div class="ptitle">Histórico de rotas</div><div class="text-[11.5px] muted mt-0.5" id="histSub"></div></div></div>
+    <div class="px-[18px] pb-3 grid grid-cols-2 gap-2">
+      <input type="date" id="histDate" class="inp !h-[32px]">
+      <select id="histBoy" class="inp !h-[32px]"></select>
+    </div>
+    <div class="mx-[18px] mb-3 grid grid-cols-3 gap-2" id="histStats"></div>
+    <div class="scroll flex-1 pb-3" id="listHist"></div>
+  </section>
+
+  <!-- Ajustes -->
+  <section class="view" data-view="settings">
+    <div class="phead"><div class="ptitle">Ajustes</div></div>
+    <div class="scroll flex-1">
+      <div class="glabel">Despacho</div>
+      <div class="group">
+        <div class="row"><span>Pedidos por moto</span><div class="stepper"><button data-a="step" data-id="capacity" data-d="-1">−</button><span class="num" id="capVal"></span><button data-a="step" data-id="capacity" data-d="1">+</button></div></div>
+        <div class="row"><div><div>Espera máx. na bancada</div><div class="text-[11.5px] muted">Sai mesmo sem encher a bag</div></div><div class="stepper"><button data-a="step" data-id="slaMin" data-d="-1">−</button><span class="num" id="slaVal"></span><button data-a="step" data-id="slaMin" data-d="1">+</button></div></div>
+        <div class="row"><div><div>Despacho automático</div><div class="text-[11.5px] muted">Libera a moto sozinho no gatilho</div></div><label class="cursor-pointer"><input id="cfgAuto" type="checkbox" class="sr-only"><span class="tgl"></span></label></div>
+      </div>
+      <div class="glabel">Teste</div>
+      <div class="group">
+        <div class="row"><span>Simular pedidos chegando</span><label class="cursor-pointer"><input id="cfgSim" type="checkbox" class="sr-only"><span class="tgl"></span></label></div>
+        <div class="row"><span>Velocidade</span><div class="seg !p-[2px] w-[150px]" id="speedSeg"><button data-a="speed" data-id="1" class="active">1×</button><button data-a="speed" data-id="10">10×</button><button data-a="speed" data-id="30">30×</button></div></div>
+      </div>
+      <div class="glabel">Status</div>
+      <div class="group"><div class="row"><span class="muted">Rotas</span><span id="stRouter"></span></div><div class="row"><span class="muted">Mapa</span><span id="stMap"></span></div></div>
+    </div>
+  </section>
+</aside>
+
+<!-- ======================== PAINEL DIREITO: MOTOBOYS ======================== -->
+<aside id="panelRight" class="panel glass">
+  <div class="phead">
+    <div><div class="ptitle">Motoboys</div><div class="text-[11.5px] muted mt-0.5" id="boysSub"></div></div>
+    <button class="btn btn-accent btn-sm" data-a="add-boy">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>Adicionar
+    </button>
+  </div>
+  <div class="scroll flex-1 pb-2" id="listBoys"></div>
+</aside>
+
+<!-- ======================== SOBRE O MAPA ======================== -->
+<div class="center-bar" style="top:12px"><div id="statsPill" class="glass rounded-full pl-4 pr-1.5 h-11 flex items-center gap-4 text-[12.5px]"></div></div>
+<!-- Montagem de rotas -->
+<div id="planSheet" class="glass off"></div>
+<div class="center-bar" style="top:60px"><div id="paintBar" class="glass hidden rounded-2xl pl-4 pr-2 py-2 flex items-center gap-3 text-[12.5px] whitespace-nowrap"></div></div>
+<div class="center-bar flex-col items-center gap-2" style="bottom:18px" id="toasts"></div>
+<div class="map-ctrl glass">
+  <button data-a="zoom" data-id="1" title="Aproximar"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button>
+  <button data-a="zoom" data-id="-1" title="Afastar"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M5 12h14"/></svg></button>
+  <button data-a="center" title="Centralizar"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg></button>
+</div>
+
+<div id="modal" class="closed"><div id="modalBox"></div></div>
+
+<script>
+'use strict';
+/* =============================================================================
+ *  ZonalRoute — despacho de entregas por zona
+ *   1. Pedido entra (webhook iFood) → DataStore (banco em tempo real)
+ *   2. ZoneEngine: o endereço cai na zona PINTADA de um motoboy
+ *   3. Bag: pedidos mais antigos da zona até a capacidade
+ *   4. RouteOptimizer: matriz de tempo pelas ruas (OSRM) + busca exata da melhor ordem
+ *   5. Traçado pelas ruas + envio da rota ao celular (Google Maps, sem API)
+ *   6. Dispatcher: sai quando a bag enche ou o pedido mais antigo estoura o tempo
+ * ===========================================================================*/
+
+/* ---------------------------- utilitários ---------------------------- */
+const $ = s => document.querySelector(s);
+const $$ = s => [...document.querySelectorAll(s)];
+const rand = (a, b) => a + Math.random() * (b - a);
+const pick = a => a[Math.floor(Math.random() * a.length)];
+const randInt = (a, b) => Math.floor(rand(a, b + 1));
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const money = v => (v || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+const mmss = ms => { ms = Math.max(0, ms); const s = Math.floor(ms / 1000); return `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`; };
+const hhmm = ts => new Date(ts).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+const today = () => new Date().toISOString().slice(0, 10);
+const first = n => String(n).trim().split(' ')[0];
+const initials = n => String(n).trim().split(/\s+/).map(s => s[0]).join('').slice(0, 2).toUpperCase();
+const fc = arr => turf.featureCollection(arr);
+const ICON = {
+  pencil: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg>',
+  trash: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg>',
+  phone: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><rect x="6" y="2" width="12" height="20" rx="3"/><path d="M11 18h2"/></svg>',
+  sun: '<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>',
+  moon: '<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg>'
+};
+
+const Geo = {
+  r: d => d * Math.PI / 180, d: r => r * 180 / Math.PI,
+  dist(a, b) { const x = Geo.r(b.lat - a.lat), y = Geo.r(b.lng - a.lng); const h = Math.sin(x / 2) ** 2 + Math.cos(Geo.r(a.lat)) * Math.cos(Geo.r(b.lat)) * Math.sin(y / 2) ** 2; return 12742 * Math.asin(Math.sqrt(h)); },
+  dest(a, brg, km) { const d = km / 6371, t = Geo.r(brg), p1 = Geo.r(a.lat), l1 = Geo.r(a.lng); const p2 = Math.asin(Math.sin(p1) * Math.cos(d) + Math.cos(p1) * Math.sin(d) * Math.cos(t)); return { lat: Geo.d(p2), lng: Geo.d(l1 + Math.atan2(Math.sin(t) * Math.sin(d) * Math.cos(p1), Math.cos(d) - Math.sin(p1) * Math.sin(p2))) }; }
+};
+
+/* --------------------------- dados de base ---------------------------- */
+const STORE = { lat: -23.4205, lng: -51.9333, name: 'Minha lanchonete' };   // substituído pelo local salvo em Raios → Local da loja
+const ROAD_FACTOR = 1.32, EST_SPEED = 28, STOP_MIN = 2;
+const SAVE_KEY = 'zonalroute.v5';  // mesma chave: mantém motoboys, valores e pinturas já salvos
+const ADDRESSES = [
+  ['Av. Brasil, 2950', 'Zona 01', -23.4238, -51.9395], ['Av. Duque de Caxias, 880', 'Zona 01', -23.4262, -51.9356],
+  ['Av. Paraná, 1240', 'Zona 01', -23.4176, -51.9302], ['Av. Tiradentes, 1210', 'Zona 05', -23.4292, -51.9318],
+  ['Av. Cerqueira César, 1400', 'Zona 02', -23.4170, -51.9458], ['Av. Colombo, 5790', 'Zona 07', -23.4058, -51.9362],
+  ['Rua Marcílio Dias, 450', 'Zona 07', -23.4110, -51.9262], ['Av. Morangueira, 1850', 'Vila Morangueira', -23.3982, -51.9328],
+  ['Av. Morangueira, 4300', 'Jardim Alvorada', -23.3818, -51.9392], ['Av. Mandacaru, 2200', 'Jardim Mandacaru', -23.3958, -51.9505],
+  ['Av. Kakogawa, 1200', 'Parque das Palmeiras', -23.3925, -51.9188], ['Av. São Paulo, 2350', 'Vila Bosque', -23.4105, -51.9418],
+  ['Av. Brasil, 7300', 'Vila Operária', -23.4202, -51.9105], ['Rua Santos Dumont, 2400', 'Vila Operária', -23.4148, -51.9152],
+  ['Av. Colombo, 9200', 'Jardim Universitário', -23.4012, -51.9048], ['Av. Lucílio de Held, 1100', 'Jardim Imperial', -23.4118, -51.8925],
+  ['Av. Carlos Correa Borges, 1100', 'Parque das Grevíleas', -23.4498, -51.9095], ['Av. Cerro Azul, 2600', 'Jardim Novo Horizonte', -23.4472, -51.9258],
+  ['Av. Guedner, 1650', 'Jardim Aclimação', -23.4418, -51.9442], ['Av. Prudente de Moraes, 900', 'Zona 04', -23.4305, -51.9448],
+  ['Av. Laguna, 650', 'Zona 03', -23.4335, -51.9262], ['Av. Nildo Ribeiro da Rocha, 3500', 'Jardim Universo', -23.4442, -51.9532],
+  ['Av. Gastão Vidigal, 2100', 'Jardim Leblon', -23.4052, -51.9592], ['Av. Colombo, 2400', 'Zona 08', -23.4128, -51.9618],
+  ['Av. Brasil, 1100', 'Maringá Velho', -23.4252, -51.9568], ['Av. Pedro Taques, 2500', 'Jardim Ipiranga', -23.4065, -51.9705],
+].map(([street, bairro, lat, lng]) => ({ street, bairro, lat, lng }));
+const CUSTOMERS = ['Ana Beatriz', 'João Pedro', 'Mariana Costa', 'Lucas Oliveira', 'Gabriela Santos', 'Pedro Henrique', 'Larissa Mendes', 'Gustavo Pereira', 'Camila Ferreira', 'Matheus Rodrigues', 'Beatriz Almeida', 'Felipe Carvalho', 'Isabela Gomes', 'Rodrigo Martins', 'Letícia Ribeiro', 'Amanda Araújo', 'Thiago Cardoso', 'Natália Teixeira', 'Bruna Correia', 'Carolina Pinto', 'Fábio Nakamura', 'Sofia Yamamoto', 'Caio Tanaka', 'Helena Sato'];
+const COLORS = ['#3b82f6', '#f97316', '#10b981', '#8b5cf6', '#ec4899', '#0ea5e9', '#eab308', '#14b8a6', '#ef4444', '#6366f1'];
+const DEFAULT_BOYS = [['Carlos Silva', 'CG 160 · BEE-4F21'], ['Juliana Rocha', 'Factor 150 · AYK-7C93'], ['Rafael Souza', 'Pop 110i · BCD-2H45'], ['Marcos Lima', 'Biz 125 · AQX-9J10']];
+
+/** Zona padrão em "fatia" (ponto de partida — o operador repinta) */
+function defaultZone(k, n, km, rot = 0) {
+  const span = 360 / n, start = -span / 2 + k * span + rot, ring = [[STORE.lng, STORE.lat]];
+  for (let a = 0; a <= span; a += 3) { const p = Geo.dest(STORE, start + a, km); ring.push([p.lng, p.lat]); }
+  ring.push([STORE.lng, STORE.lat]);
+  if (n === 1) return turf.circle([STORE.lng, STORE.lat], km, { steps: 96 });
+  return turf.polygon([ring]);
+}
+const DIR_NAMES = ['Norte', 'Nordeste', 'Leste', 'Sudeste', 'Sul', 'Sudoeste', 'Oeste', 'Noroeste'];
+/** Nome padrão de um setor pela direção do meio dele */
+function sectorDefaultName(k, n, rot = 0) { if (n === 1) return 'Área toda'; const mid = ((k * 360 / n + rot) % 360 + 360) % 360; return 'Raio ' + DIR_NAMES[Math.round(mid / 45) % 8]; }
+
+/* =============================================================================
+ * DataStore — estado em tempo real + persistência local (motoboys, zonas,
+ * regras, valores e o caixa do dia)
+ * ===========================================================================*/
+class DataStore {
+  constructor() {
+    this.orders = []; this.boys = []; this.dirty = true; this.seq = 0;
+    this.config = { capacity: 4, slaMin: 10, autoDispatch: false, radiusKm: 6, payDelivery: 7, payDaily: 0, payKm: 0, theme: 'light', zoneMode: 'auto', sectorOrder: [], sectorNames: {}, sectorRotate: 0, store: null, flowV2: true };
+    this.ledger = { date: today(), boys: {} };   // { nome: { deliveries, trips, km } }
+  }
+  changed() { this.dirty = true; }
+  order(id) { return this.orders.find(o => o.id === id); }
+  boy(id) { return this.boys.find(b => b.id === id); }
+  queue() { return this.orders.filter(o => o.status === 'preparing' || o.status === 'ready'); }
+  onRoute() { return this.orders.filter(o => o.status === 'route'); }
+  insertOrder(o) { o.id = 'o' + (++this.seq); o.code = 'IF-' + (1000 + Math.floor(Math.random() * 9000)); this.orders.push(o); this.changed(); return o; }
+  insertBoy(b) { b.id = 'b' + (++this.seq); b.slot = this.seq; Object.assign(b, { status: 'store', route: null, bag: [], next: [], waiting: [] }); this.boys.push(b); this.changed(); this.save(); return b; }
+  removeBoy(id) { this.boys = this.boys.filter(b => b.id !== id); this.changed(); this.save(); }
+  prune() { const d = this.orders.filter(o => o.status === 'delivered'); if (d.length > 80) { const old = new Set(d.slice(0, d.length - 80).map(o => o.id)); this.orders = this.orders.filter(o => !old.has(o.id)); } }
+  led(name) { if (this.ledger.date !== today()) this.ledger = { date: today(), boys: {} }; const l = this.ledger.boys[name] ||= { deliveries: 0, trips: 0, km: 0 }; l.adjust ??= 0; return l; }
+  /** Pagamento do dia: diária (todo motoboy no turno) + entregas + km + ajuste manual */
+  pay(b) {
+    const c = this.config, l = this.led(b.name);
+    const pending = this.orders.filter(o => o.status === 'route' && o.boyId === b.id).length;
+    const parts = { daily: c.payDaily, deliv: l.deliveries * c.payDelivery, km: l.km * c.payKm, adjust: l.adjust };
+    return { ...parts, l, pending, pendingValue: pending * c.payDelivery, total: parts.daily + parts.deliv + parts.km + parts.adjust };
+  }
+  save() {
+    try { localStorage.setItem(SAVE_KEY, JSON.stringify({ config: this.config, ledger: this.ledger, boys: this.boys.map(b => ({ name: b.name, moto: b.moto, color: b.color, phone: b.phone || '', paint: b.paint || null, zoneName: b.zoneName || '' })) })); } catch (e) { }
+  }
+  load() { try { return JSON.parse(localStorage.getItem(SAVE_KEY)); } catch (e) { return null; } }
+}
+
+/* =============================================================================
+ * RoadRouter — OSRM (OpenStreetMap, sem API key): /table (matriz de tempo)
+ * e /route (traçado). Fila ~1 req/s, cache e troca de servidor se falhar.
+ * ===========================================================================*/
+const OSRM = ['https://router.project-osrm.org', 'https://routing.openstreetmap.de/routed-car'];
+class RoadRouter {
+  constructor(onStatus) { this.cache = new Map(); this.pending = new Map(); this.queue = []; this.busy = false; this.srv = 0; this.fails = 0; this.last = 0; this.online = null; this.onStatus = onStatus; }
+  coords(pts) { return pts.map(p => `${p.lng.toFixed(5)},${p.lat.toFixed(5)}`).join(';'); }
+  get(kind, pts) { return this.cache.get(kind + '|' + this.coords(pts)) || null; }
+  request(kind, pts, slot) {
+    const k = kind + '|' + this.coords(pts);
+    if (this.cache.has(k)) return Promise.resolve(this.cache.get(k));
+    if (this.pending.has(k)) return this.pending.get(k).p;
+    if (this.online === false) return Promise.resolve(null);
+    if (slot) { const i = this.queue.findIndex(j => j.slot === slot); if (i >= 0) { const o = this.queue.splice(i, 1)[0]; this.pending.delete(o.k); o.res(null); } }
+    let res; const p = new Promise(r => (res = r)); const job = { k, kind, pts, slot, res, p };
+    this.pending.set(k, job); slot ? this.queue.push(job) : this.queue.unshift(job); this.pump(); return p;
+  }
+  async pump() {
+    if (this.busy || !this.queue.length) return;
+    this.busy = true; const job = this.queue.shift();
+    const wait = 1050 - (performance.now() - this.last); if (wait > 0) await new Promise(r => setTimeout(r, wait));
+    this.last = performance.now();
+    let out = null;
+    try {
+      const ctl = new AbortController(); const to = setTimeout(() => ctl.abort(), 8000);
+      const c = this.coords(job.pts), base = OSRM[this.srv];
+      const url = job.kind === 'table' ? `${base}/table/v1/driving/${c}?annotations=duration,distance` : `${base}/route/v1/driving/${c}?overview=false&geometries=geojson&steps=true`;
+      const j = await (await fetch(url, { signal: ctl.signal })).json(); clearTimeout(to);
+      if (j.code === 'Ok') out = job.kind === 'table'
+        ? { durations: j.durations, distances: j.distances }
+        : { km: j.routes[0].distance / 1000, legs: j.routes[0].legs.map(l => ({ km: l.distance / 1000, min: l.duration / 60, pts: l.steps.flatMap(s => s.geometry.coordinates.map(([lng, lat]) => ({ lat, lng }))) })) };
+    } catch (e) { out = null; }
+    this.pending.delete(job.k);
+    if (out) { this.cache.set(job.k, out); this.fails = 0; this.setOnline(true); }
+    else if (++this.fails >= 2) {
+      if (this.srv < OSRM.length - 1) { this.srv++; this.fails = 0; }
+      else { this.setOnline(false); this.queue.splice(0).forEach(j => { this.pending.delete(j.k); j.res(null); }); setTimeout(() => { this.srv = 0; this.fails = 0; this.setOnline(null); }, 60000); }
+    }
+    job.res(out); this.busy = false; this.pump();
+  }
+  setOnline(v) { if (this.online !== v) { this.online = v; this.onStatus?.(); } }
+}
+
+/* =============================================================================
+ * RouteOptimizer — testa TODAS as ordens possíveis com o tempo real pelas ruas
+ * e escolhe a de menor tempo total (ótimo exato para bags de até 8 pedidos)
+ * ===========================================================================*/
+const RouteOptimizer = {
+  memo: new Map(),
+  solve(n, cost) {
+    if (n === 0) return [];
+    const a = Array.from({ length: n }, (_, i) => i + 1), c = new Array(n).fill(0);
+    let best = a.slice(), bestC = Infinity;
+    const evaluate = () => { let s = cost(0, a[0]); for (let i = 1; i < n; i++) s += cost(a[i - 1], a[i]); s += cost(a[n - 1], 0); if (s < bestC) { bestC = s; best = a.slice(); } };
+    evaluate();
+    let i = 1;
+    while (i < n) { if (c[i] < i) { const j = i % 2 ? c[i] : 0; [a[j], a[i]] = [a[i], a[j]]; evaluate(); c[i]++; i = 1; } else { c[i] = 0; i++; } }
+    return best;
+  },
+  plan(orders, table) {
+    const key = orders.map(o => o.id).join() + '|' + (table ? 'T' : 'L');
+    if (this.memo.has(key)) return this.memo.get(key);
+    const pts = [STORE, ...orders];
+    let cost = (i, j) => Geo.dist(pts[i], pts[j]);
+    if (table) { const ix = [0, ...orders.map(o => table.ids.indexOf(o.id) + 1)]; cost = (i, j) => table.durations[ix[i]]?.[ix[j]] ?? 1e9; }
+    const seq = this.solve(orders.length, cost).map(i => orders[i - 1]);
+    if (this.memo.size > 500) this.memo.clear();
+    this.memo.set(key, seq); return seq;
+  },
+  metrics(seq, road) {
+    if (road) { const go = road.legs.slice(0, -1).reduce((s, l) => s + l.min, 0); return { km: road.km, min: go + seq.length * STOP_MIN, backMin: go + road.legs.at(-1).min + seq.length * STOP_MIN, real: true }; }
+    let km = 0, p = STORE; seq.forEach(o => { km += Geo.dist(p, o); p = o; }); const toLast = km; km += Geo.dist(p, STORE);
+    return { km: km * ROAD_FACTOR, min: toLast * ROAD_FACTOR / EST_SPEED * 60 + seq.length * STOP_MIN, backMin: km * ROAD_FACTOR / EST_SPEED * 60 + seq.length * STOP_MIN, real: false };
+  }
+};
+
+/* =============================================================================
+ * ZoneEngine — pedido → zona pintada → bag de cada motoboy
+ * ===========================================================================*/
+class ZoneEngine {
+  constructor(app) { this.app = app; }
+  ownerOf(o) {
+    const boys = this.app.store.boys.filter(b => b.zone), pt = [o.lng, o.lat];
+    const inside = boys.find(b => { try { return turf.booleanPointInPolygon(pt, b.zone); } catch (e) { return false; } });
+    if (inside) return { boy: inside, outside: false };
+    let best = null, bd = Infinity;
+    boys.forEach(b => turf.coordEach(b.zone, ([lng, lat]) => { const d = Geo.dist(o, { lat, lng }); if (d < bd) { bd = d; best = b; } }));
+    return { boy: best, outside: true };
+  }
+  /** Define a área de cada motoboy: setor automático (padrão) ou pintura livre */
+  resolve() {
+    const c = this.app.store.config, boys = this.app.store.boys;
+    if (c.zoneMode === 'free') { boys.forEach(b => { b.zone = b.paint || null; b.region = b.zoneName || `Zona de ${first(b.name)}`; b.sectorIdx = null; }); return; }
+    const order = (c.sectorOrder || []).filter(n => boys.some(b => b.name === n));
+    boys.slice().sort((a, b) => a.slot - b.slot).forEach(b => { if (!order.includes(b.name)) order.push(b.name); });
+    c.sectorOrder = order;
+    const N = order.length; c.sectorRotate = (c.sectorRotate || 0) % Math.max(1, Math.round(360 / Math.max(1, N)));
+    order.forEach((name, i) => { const b = boys.find(x => x.name === name); b.sectorIdx = i; b.zone = defaultZone(i, N, c.radiusKm, c.sectorRotate); b.region = c.sectorNames[i] || sectorDefaultName(i, N, c.sectorRotate); });
+  }
+  compute() {
+    this.resolve();
+    const { store, router } = this.app, cap = store.config.capacity;
+    store.boys.forEach(b => { b.bag = []; b.next = []; b.waiting = []; b.table = null; b._z = []; });
+    store.queue().forEach(o => {
+      const { boy, outside } = this.ownerOf(o);
+      Object.assign(o, { boyId: boy?.id || null, outside, seq: null, slot: null, farAway: Geo.dist(STORE, o) > store.config.radiusKm });
+      boy?._z.push(o);
+    });
+    store.boys.forEach(b => {
+      const mine = b._z.sort((x, y) => x.createdAt - y.createdAt); delete b._z;
+      if (b.status !== 'store') { b.waiting = mine; mine.forEach(o => o.slot = 'wait'); return; }
+      const bag = mine.slice(0, cap); b.next = mine.slice(cap); b.next.forEach(o => o.slot = 'next');
+      if (!bag.length) { b.plan = null; return; }
+      const byId = [...bag].sort((x, y) => x.id.localeCompare(y.id)), tPts = [STORE, ...byId], t = router.get('table', tPts);
+      if (t) b.table = { ids: byId.map(o => o.id), durations: t.durations };
+      else router.request('table', tPts, 'table:' + b.id).then(r => r && store.changed());
+      b.bag = RouteOptimizer.plan(bag, b.table);
+      b.bag.forEach((o, i) => { o.seq = i + 1; o.slot = 'bag'; });
+      const wps = [STORE, ...b.bag, STORE], road = router.get('route', wps);
+      if (!road) router.request('route', wps, 'route:' + b.id).then(r => r && store.changed());
+      b.plan = { optimal: !!b.table, road, ...RouteOptimizer.metrics(b.bag, road) };
+    });
+  }
+}
+
+/* =============================================================================
+ * Dispatcher — saída, entrega e volta (+ contabiliza os valores do dia)
+ * ===========================================================================*/
+class Dispatcher {
+  constructor(app) { this.app = app; }
+  check() {
+    const { store, clock } = this.app, cfg = store.config;
+    store.boys.forEach(b => {
+      b.ready = null;
+      if (b.status !== 'store' || !b.bag.length || b.bag.some(o => o.status !== 'ready')) return;
+      const full = b.bag.length >= cfg.capacity, late = clock.now - Math.min(...b.bag.map(o => o.createdAt)) >= cfg.slaMin * 60000;
+      if (full || late) { b.ready = full ? 'bag cheia' : 'tempo máximo'; if (cfg.autoDispatch && !this.app.planner?.open) this.dispatch(b, true); }
+    });
+  }
+  dispatch(b, auto = false) {
+    const { ui } = this.app;
+    if (!b || b.status !== 'store') return;
+    const ready = b.bag.filter(o => o.status === 'ready');
+    if (!ready.length) return ui.toast(`Nenhum pedido pronto para ${first(b.name)}`);
+    const seq = ready.length === b.bag.length ? b.bag : RouteOptimizer.plan(ready, b.table);
+    this.dispatchOrders(b, seq, auto ? 'auto' : 'manual');
+    if (auto) ui.toast(`<span class="dot" style="--c:${b.color}"></span>${esc(first(b.name))} saiu com ${seq.length} pedido${seq.length > 1 ? 's' : ''}`, b.id);
+    else this.app.modal.open(b.id);
+  }
+  /** Núcleo do despacho: tira os pedidos da fila, cria a rota e registra no histórico */
+  dispatchOrders(b, seq, by) {
+    const { store, clock, router } = this.app;
+    seq.forEach((o, i) => { o.status = 'route'; o.boyId = b.id; o.seq = i + 1; o.leftAt = clock.now; });
+    const home = { lat: STORE.lat, lng: STORE.lng };   // cópia: a rota não muda se a loja for movida depois
+    const wps = [home, ...seq.map(o => ({ lat: o.lat, lng: o.lng })), home];
+    const route = b.route = { ids: seq.map(o => o.id), wps, leftAt: clock.now, road: router.get('route', wps) };
+    route.m = RouteOptimizer.metrics(seq, route.road);
+    if (!route.road) router.request('route', wps).then(r => { if (r && b.route === route) { route.road = r; route.m = RouteOptimizer.metrics(seq, r); this.app.history.update(route.histId, { km: r.km }); store.changed(); } });
+    b.status = 'route'; store.led(b.name).trips++;
+    route.histId = this.app.history.add({
+      boy: b.name, color: b.color, region: b.region || '', by, leftAt: clock.now, km: route.m.km, estMin: route.m.backMin,
+      wps: wps.map(p => ({ lat: p.lat, lng: p.lng })), stops: seq.map(o => ({ customer: o.customer, street: o.street, bairro: o.bairro, lat: o.lat, lng: o.lng, value: o.value, code: o.code }))
+    });
+    store.save(); store.changed();
+  }
+  delivered(o) {
+    if (o.status !== 'route') return;
+    o.status = 'delivered'; o.doneAt = this.app.clock.now;
+    const b = this.app.store.boy(o.boyId); if (b) this.app.store.led(b.name).deliveries++;
+    this.app.store.save(); this.app.store.changed();
+  }
+  back(b) {
+    if (!b?.route) return;
+    b.route.ids.forEach(id => { const o = this.app.store.order(id); if (o) this.delivered(o); });
+    this.app.store.led(b.name).km += b.route.m.km;
+    this.app.history.update(b.route.histId, { backAt: this.app.clock.now, km: b.route.m.km });
+    b.route = null; b.status = 'store'; this.app.store.save(); this.app.store.changed();
+  }
+}
+
+/* =============================================================================
+ * Painter — pintar a zona arrastando no mapa (laço livre) + borracha
+ * ===========================================================================*/
+class Painter {
+  constructor(app) {
+    this.app = app; this.boyId = null; this.erase = false; this.drawing = null;
+    const el = app.map.map.getContainer();
+    el.addEventListener('pointerdown', e => this.down(e));
+    el.addEventListener('pointermove', e => this.move(e));
+    el.addEventListener('pointerup', e => this.up(e));
+    document.addEventListener('keydown', e => { if (e.key === 'Escape') this.stop(); });
+  }
+  get active() { return !!this.boyId; }
+  start(boyId) {
+    if (this.boyId === boyId) return this.stop();
+    this.boyId = boyId; this.erase = false;
+    const m = this.app.map.map; m.dragging.disable(); m.doubleClickZoom.disable(); m.boxZoom.disable();
+    $('#map').classList.add('painting-map'); m.getContainer().style.touchAction = 'none';
+    this.bar(); this.app.store.changed();
+  }
+  stop() {
+    if (!this.boyId) return;
+    this.boyId = null;
+    const m = this.app.map.map; m.dragging.enable(); m.doubleClickZoom.enable(); m.boxZoom.enable();
+    $('#map').classList.remove('painting-map'); m.getContainer().style.touchAction = '';
+    $('#paintBar').classList.add('hidden'); this.app.store.changed();
+  }
+  bar() {
+    const b = this.app.store.boy(this.boyId); if (!b) return this.stop();
+    const el = $('#paintBar'); el.classList.remove('hidden');
+    el.innerHTML = `<span class="dot" style="--c:${b.color}"></span>
+      <span>${this.erase ? '<b>Borracha</b> · contorne a área para apagar' : `Zona de <b>${esc(first(b.name))}</b> · contorne a área no mapa`}</span>
+      <button class="btn btn-soft btn-sm ${this.erase ? 'on' : ''}" style="--c:#e11d48" data-a="erase">Borracha</button>
+      <button class="btn btn-accent btn-sm" data-a="paint-done">Concluir</button>`;
+  }
+  down(e) {
+    if (!this.active || e.button > 0) return;
+    e.preventDefault();
+    const m = this.app.map.map, b = this.app.store.boy(this.boyId);
+    this.drawing = { pts: [m.mouseEventToLatLng(e)], line: L.polyline([], { color: this.erase ? '#e11d48' : b.color, weight: 2.5, dashArray: this.erase ? '5 5' : null }).addTo(m) };
+    m.getContainer().setPointerCapture?.(e.pointerId);
+  }
+  move(e) {
+    if (!this.drawing) return;
+    const m = this.app.map.map, ll = m.mouseEventToLatLng(e), pts = this.drawing.pts;
+    if (m.latLngToContainerPoint(ll).distanceTo(m.latLngToContainerPoint(pts.at(-1))) < 4) return;
+    pts.push(ll); this.drawing.line.setLatLngs([...pts, pts[0]]);
+  }
+  up() {
+    if (!this.drawing) return;
+    const { pts, line } = this.drawing; this.drawing = null; this.app.map.map.removeLayer(line);
+    if (pts.length < 5) return;
+    const poly = this.toPolygon(pts); if (!poly) return;
+    const st = this.app.store, me = st.boy(this.boyId);
+    const cut = z => { try { return z ? (turf.difference(fc([z, poly])) || null) : null; } catch (e) { return z; } };
+    if (this.erase) st.boys.forEach(b => b.paint = cut(b.paint));
+    else {
+      try { me.paint = me.paint ? turf.union(fc([me.paint, poly])) : poly; } catch (e) { me.paint = poly; }
+      st.boys.forEach(b => { if (b !== me) b.paint = cut(b.paint); });   // pintar por cima passa a área para quem está pintando
+    }
+    st.save(); st.changed();
+  }
+  toPolygon(pts) {
+    const ring = pts.map(p => [p.lng, p.lat]); ring.push(ring[0]);
+    try {
+      let poly = turf.simplify(turf.polygon([ring]), { tolerance: 0.00008 });
+      if (turf.kinks(poly).features.length) { const parts = turf.unkinkPolygon(poly).features; poly = parts.length > 1 ? turf.union(fc(parts)) : parts[0]; }
+      return turf.area(poly) > 3000 ? poly : null;
+    } catch (e) { try { return turf.convex(fc(pts.map(p => turf.point([p.lng, p.lat])))); } catch (e2) { return null; } }
+  }
+}
+
+/* =============================================================================
+ * Modal — enviar rota ao celular, novo motoboy, confirmações
+ * ===========================================================================*/
+class Modal {
+  constructor(app) {
+    this.app = app;
+    $('#modal').addEventListener('click', e => { if (e.target.id === 'modal') this.close(); });
+    document.addEventListener('keydown', e => { if (e.key === 'Escape') this.close(); });
+  }
+  show(html) { $('#modalBox').innerHTML = html; $('#modal').classList.remove('closed'); setTimeout(() => $('#modalBox input')?.focus(), 50); }
+  close() { $('#modal').classList.add('closed'); }
+  head(title, sub, av) {
+    return `<div class="flex items-center justify-between gap-3 mb-4"><div class="flex items-center gap-3">${av || ''}<div><div class="font-semibold text-[15px]">${title}</div>${sub ? `<div class="text-[12px] muted">${sub}</div>` : ''}</div></div>
+      <button class="icon-btn" data-a="modal-close">✕</button></div>`;
+  }
+
+  /* ---- Enviar rota ao celular ---- */
+  stopsOf(b) { return b.route ? b.route.ids.map(id => this.app.store.order(id)).filter(o => o?.status === 'route') : b.bag; }
+  mapsLink(stops) {
+    const ll = p => `${p.lat.toFixed(6)},${p.lng.toFixed(6)}`, last = stops.at(-1), way = stops.slice(0, -1).map(ll).join('|');
+    return `https://www.google.com/maps/dir/?api=1&origin=${ll(STORE)}&destination=${ll(last)}${way ? `&waypoints=${encodeURIComponent(way)}` : ''}&travelmode=two-wheeler`;
+  }
+  waLink(phone, text) { const p = (phone || '').replace(/\D/g, ''); return `https://wa.me/${p ? (p.length <= 11 ? '55' + p : p) : ''}?text=${encodeURIComponent(text)}`; }
+  open(boyId, stopsOverride, boyOverride) {
+    const b = boyOverride || this.app.store.boy(boyId); if (!b) return;
+    const stops = stopsOverride || this.stopsOf(b);
+    if (!stops.length) return this.app.ui.toast('Sem paradas para enviar');
+    const link = this.link = this.mapsLink(stops);
+    const msg = `🛵 Rota ${first(b.name)} — ${stops.length} entrega${stops.length > 1 ? 's' : ''}\n\n` + stops.map((o, i) => `${i + 1}. ${o.customer} — ${o.street}, ${o.bairro}`).join('\n') + `\n\nAbrir no mapa: ${link}`;
+    let qr = '';
+    try { const q = qrcode(0, 'M'); q.addData(link); q.make(); qr = q.createSvgTag({ cellSize: 4, margin: 1, scalable: true }); } catch (e) { qr = '<div class="text-[12px] text-slate-500 p-6 text-center">QR indisponível</div>'; }
+    this.show(`${this.head(`Enviar rota · ${esc(first(b.name))}`, `${stops.length} parada${stops.length > 1 ? 's' : ''} na melhor ordem`, `<span class="av" style="--c:${b.color}">${initials(b.name)}</span>`)}
+      <div class="grid grid-cols-[132px_1fr] gap-4 items-center"><div id="qr">${qr}</div>
+        <div class="text-[12.5px] muted leading-relaxed">O motoboy aponta a câmera do celular para o código e a rota abre no Google Maps com as paradas em ordem.</div></div>
+      <ol class="mt-4 space-y-2 text-[12.5px]">${stops.map((o, i) => `<li class="flex gap-2.5 items-center"><span class="n" style="--c:${b.color}">${i + 1}</span><span class="truncate">${esc(o.customer)} <span class="muted">· ${esc(o.street)}</span></span></li>`).join('')}</ol>
+      <div class="mt-4 pt-4 border-t" style="border-color:var(--line)"><label class="text-[12px] muted">WhatsApp do motoboy</label>
+        <input id="boyPhone" class="inp mt-1.5" placeholder="(44) 99999-9999" value="${esc(b.phone)}"></div>
+      <div class="grid grid-cols-3 gap-2 mt-3">
+        <a class="btn btn-green btn-sm" target="_blank" rel="noopener" href="${this.waLink(b.phone, msg)}" id="waLink">WhatsApp</a>
+        <button class="btn btn-soft btn-sm" data-a="copy-link">Copiar link</button>
+        <a class="btn btn-soft btn-sm" target="_blank" rel="noopener" href="${link}">Abrir mapa</a>
+      </div>`);
+    $('#boyPhone').oninput = e => { b.phone = e.target.value; const real = this.app.store.boys.find(x => x.name === b.name); if (real) real.phone = b.phone; this.app.store.save(); $('#waLink').href = this.waLink(b.phone, msg); };
+  }
+  async copy(text, label = 'Link copiado') { try { await navigator.clipboard.writeText(text); this.app.ui.toast(label); } catch (e) { prompt('Copie:', text); } }
+
+  /* ---- Novo motoboy ---- */
+  newBoy() {
+    const st = this.app.store, c = st.config, auto = c.zoneMode !== 'free';
+    const order = [...(c.sectorOrder || [])], N = order.length + 1;
+    // Prévia: com o novo motoboy a área passa a ter N divisões
+    const opts = Array.from({ length: N }, (_, i) => {
+      const nm = c.sectorNames[i] || sectorDefaultName(i, N, c.sectorRotate);
+      const cur = order[i]; return `<option value="${i}" ${i === N - 1 ? 'selected' : ''}>${esc(nm)}${cur ? ` — hoje com ${esc(first(cur))} (troca)` : ' — livre'}</option>`;
+    }).join('');
+    this.show(`${this.head('Novo motoboy', auto ? `A área passa a ser dividida em ${N} raios` : 'Depois é só pintar a zona dele no mapa')}
+      <form id="boyForm" class="space-y-3">
+        <div><label class="text-[12px] muted">Nome</label><input name="name" class="inp mt-1.5" required placeholder="Ex.: Pedro Alves"></div>
+        <div class="grid grid-cols-2 gap-2">
+          <div><label class="text-[12px] muted">Moto e placa</label><input name="moto" class="inp mt-1.5" placeholder="CG 160 · ABC-1D23"></div>
+          <div><label class="text-[12px] muted">WhatsApp</label><input name="phone" class="inp mt-1.5" placeholder="(44) 99999-9999"></div>
+        </div>
+        ${auto ? `<div><label class="text-[12px] muted">Raio de entrega</label><select name="sector" class="inp mt-1.5">${opts}</select>
+          <div class="text-[11.5px] faint mt-1.5">Se o raio já tiver motoboy, os dois trocam de lugar.</div></div>` : ''}
+        <button class="btn btn-accent w-full !mt-5" type="submit">${auto ? 'Adicionar ao turno' : 'Adicionar e pintar zona'}</button>
+      </form>`);
+    $('#boyForm').onsubmit = e => {
+      e.preventDefault(); const f = new FormData(e.target), name = String(f.get('name')).trim(); if (!name) return;
+      if (st.boys.some(b => b.name === name)) return this.app.ui.toast('Já existe um motoboy com esse nome');
+      this.close();
+      const b = this.app.addBoy({ name, moto: String(f.get('moto')).trim(), phone: String(f.get('phone')).trim() });
+      if (auto) {
+        const i = +f.get('sector'), ord = [...order, name];
+        if (i < ord.length - 1) [ord[i], ord[ord.length - 1]] = [ord[ord.length - 1], ord[i]];
+        c.sectorOrder = ord; st.save(); st.changed();
+        this.app.ui.toast(`<span class="dot" style="--c:${b.color}"></span>${esc(first(name))} entrou no turno`);
+      } else { this.app.ui.openPanel('boys', true); this.app.painter.start(b.id); }
+    };
+  }
+
+  /** Depois de confirmar a montagem: enviar cada rota ao celular do motoboy */
+  sent(boys) {
+    this.show(`${this.head(`${boys.length} rota${boys.length > 1 ? 's' : ''} confirmada${boys.length > 1 ? 's' : ''}`, 'Envie cada rota para o celular do motoboy')}
+      <div class="space-y-2">${boys.map(b => {
+        const stops = this.stopsOf(b), link = this.mapsLink(stops);
+        const msg = `🛵 Rota ${first(b.name)} — ${stops.length} entrega${stops.length > 1 ? 's' : ''}\n\n` + stops.map((o, i) => `${i + 1}. ${o.customer} — ${o.street}, ${o.bairro}`).join('\n') + `\n\nAbrir no mapa: ${link}`;
+        return `<div class="flex items-center gap-3 p-3 rounded-xl" style="background:var(--chip)">
+          <span class="av" style="--c:${b.color}">${initials(b.name)}</span>
+          <div class="flex-1 min-w-0"><div class="font-semibold truncate">${esc(b.name)}</div><div class="text-[11.5px] muted">${stops.length} parada${stops.length > 1 ? 's' : ''} · ${esc(b.region || '')}</div></div>
+          <a class="btn btn-green btn-sm" target="_blank" rel="noopener" href="${this.waLink(b.phone, msg)}">WhatsApp</a>
+          <button class="btn btn-soft btn-sm" data-a="share" data-id="${b.id}">QR</button></div>`;
+      }).join('')}</div>
+      <button class="btn btn-accent w-full mt-4" data-a="modal-close">Concluir</button>`);
+  }
+
+  /* ---- Confirmação ---- */
+  confirm(title, text, label, fn) {
+    this.show(`${this.head(title)}<div class="text-[13px] muted -mt-1">${text}</div>
+      <div class="grid grid-cols-2 gap-2 mt-5"><button class="btn btn-soft" data-a="modal-close">Cancelar</button><button class="btn btn-red" id="okBtn">${label}</button></div>`);
+    $('#okBtn').onclick = () => { this.close(); fn(); };
+  }
+}
+
+/* =============================================================================
+ * History — histórico de rotas (salvo no navegador)
+ * ===========================================================================*/
+class History {
+  constructor() { this.key = SAVE_KEY + '.hist'; try { this.items = JSON.parse(localStorage.getItem(this.key)) || []; } catch (e) { this.items = []; } }
+  save() { try { localStorage.setItem(this.key, JSON.stringify(this.items.slice(-600))); } catch (e) { } }
+  add(h) { h.id = 'h' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5); this.items.push(h); this.save(); return h.id; }
+  update(id, patch) { const h = this.items.find(x => x.id === id); if (h) { Object.assign(h, patch); this.save(); } }
+  get(id) { return this.items.find(x => x.id === id); }
+}
+const dayKey = ts => new Date(ts).toLocaleDateString('sv');   // AAAA-MM-DD no fuso local
+
+/* =============================================================================
+ * Planner — MONTAGEM DE ROTAS
+ *   Lê os pedidos, distribui pelos raios dos motoboys na loja, calcula a melhor
+ *   ordem de cada rota e mostra para revisão. O operador pode arrastar pedidos
+ *   de um motoboy para outro e confirma — aí as rotas saem e são enviadas.
+ * ===========================================================================*/
+class Planner {
+  constructor(app) { this.app = app; this.open = false; this.includePrep = false; this.draft = null; }
+  available() { return this.app.store.boys.filter(b => b.status === 'store').sort((a, b) => a.slot - b.slot); }
+  candidates() { return this.app.store.queue().filter(o => this.includePrep || o.status === 'ready').sort((a, b) => a.createdAt - b.createdAt); }
+  /** Distância do pedido até a zona do motoboy (0 se está dentro) */
+  zoneDist(o, b) {
+    if (!b.zone) return 1e9;
+    try { if (turf.booleanPointInPolygon([o.lng, o.lat], b.zone)) return 0; } catch (e) { }
+    let d = 1e9; turf.coordEach(b.zone, ([lng, lat]) => { d = Math.min(d, Geo.dist(o, { lat, lng })); }); return d;
+  }
+  /** Distribuição automática: dono do raio → se não está na loja ou a bag encheu, motoboy disponível mais próximo */
+  build() {
+    const cap = this.app.store.config.capacity, boys = this.available();
+    const d = { cols: {}, queue: [], foreign: new Set(), manual: new Set() }; this.lastSeq = {};
+    boys.forEach(b => d.cols[b.id] = []);
+    this.candidates().forEach(o => this.place(d, o, cap, boys));
+    this.draft = d;
+  }
+  place(d, o, cap, boys) {
+    const ranked = boys.map(b => ({ b, dist: this.zoneDist(o, b) })).sort((x, y) => x.dist - y.dist);
+    const pick = ranked.find(x => d.cols[x.b.id].length < cap);
+    if (!pick) return d.queue.push(o.id);
+    d.cols[pick.b.id].push(o.id);
+    if (pick.dist > 0) d.foreign.add(o.id);
+  }
+  /** Mantém o rascunho coerente com o que mudou (pedido novo, motoboy voltou/saiu…) */
+  reconcile() {
+    const d = this.draft, st = this.app.store, cap = st.config.capacity, boys = this.available();
+    const valid = new Set(this.candidates().map(o => o.id)), seen = new Set();
+    Object.keys(d.cols).forEach(id => { if (!boys.some(b => b.id === id)) { d.queue.push(...d.cols[id]); delete d.cols[id]; } });
+    boys.forEach(b => d.cols[b.id] ||= []);
+    const clean = arr => arr.filter(id => valid.has(id) && !seen.has(id) && seen.add(id));
+    Object.keys(d.cols).forEach(id => d.cols[id] = clean(d.cols[id]));
+    d.queue = clean(d.queue);
+    this.candidates().forEach(o => { if (!seen.has(o.id)) this.place(d, o, cap, boys); });
+  }
+  /** Move um pedido para outra coluna (ou reordena na mesma). Com "index", a posição vira ordem manual. */
+  move(oid, to, index) {
+    const d = this.draft; if (!d) return;
+    // base da coluna destino = ordem que está na tela
+    const base = to === 'queue' ? d.queue.slice() : (d.manual.has(to) ? d.cols[to] : (this.lastSeq?.[to] || d.cols[to] || [])).slice();
+    Object.keys(d.cols).forEach(id => d.cols[id] = d.cols[id].filter(x => x !== oid));
+    d.queue = d.queue.filter(x => x !== oid);
+    const list = base.filter(x => x !== oid);
+    if (index != null) { const was = base.indexOf(oid); if (was >= 0 && was < index) index--; }
+    list.splice(index == null ? list.length : clamp(index, 0, list.length), 0, oid);
+    if (to === 'queue') d.queue = list;
+    else {
+      d.cols[to] = list;
+      if (index != null) d.manual.add(to);
+      const o = this.app.store.order(oid), b = this.app.store.boy(to);
+      if (o && b && this.zoneDist(o, b) > 0) d.foreign.add(oid); else d.foreign.delete(oid);
+    }
+    this.app.store.changed();
+  }
+  autoOrder(boyId) { this.draft?.manual.delete(boyId); this.app.store.changed(); }
+  /** Visão calculada: ordem ótima + km/tempo de cada rota proposta */
+  view() {
+    if (!this.draft) return null;
+    const st = this.app.store, router = this.app.router;
+    const cols = this.available().map(b => {
+      const orders = (this.draft.cols[b.id] || []).map(id => st.order(id)).filter(Boolean);
+      if (!orders.length) return { b, seq: [], m: null };
+      const byId = [...orders].sort((x, y) => x.id.localeCompare(y.id)), tPts = [STORE, ...byId], t = router.get('table', tPts);
+      if (!t) router.request('table', tPts, 'dt:' + b.id).then(r => r && st.changed());
+      const manual = this.draft.manual.has(b.id);
+      const seq = manual ? orders : RouteOptimizer.plan(orders, t ? { ids: byId.map(o => o.id), durations: t.durations } : null);
+      (this.lastSeq ||= {})[b.id] = seq.map(o => o.id);
+      const wps = [STORE, ...seq, STORE], road = router.get('route', wps);
+      if (!road) router.request('route', wps, 'dr:' + b.id).then(r => r && st.changed());
+      return { b, seq, wps, road, optimal: !!t, manual, m: RouteOptimizer.metrics(seq, road) };
+    });
+    return { cols, queue: this.draft.queue.map(id => st.order(id)).filter(Boolean) };
+  }
+  start() {
+    if (!this.available().length) return this.app.ui.toast('Nenhum motoboy na loja para montar rotas');
+    this.build(); this.open = true;
+    const ui = this.app.ui; this.prevPanels = { left: ui.left, right: ui.right };
+    ui.left = null; ui.right = false; ui.layout();
+    this.app.painter.stop(); this.app.map.pickStore(false);
+    this.app.store.changed();
+  }
+  close() {
+    this.open = false; this.draft = null;
+    const ui = this.app.ui; if (this.prevPanels) { ui.left = this.prevPanels.left; ui.right = this.prevPanels.right; ui.layout(); }
+    this.app.store.changed();
+  }
+  confirm(onlyBoyId) {
+    const v = this.view(); if (!v) return;
+    const sent = [];
+    v.cols.forEach(c => { if (c.seq.length && (!onlyBoyId || c.b.id === onlyBoyId)) { this.app.dispatcher.dispatchOrders(c.b, c.seq, 'montagem'); sent.push(c.b); } });
+    if (!sent.length) return this.app.ui.toast('Nenhuma rota com pedidos para confirmar');
+    if (onlyBoyId) { this.reconcile(); this.app.modal.open(onlyBoyId); this.app.store.changed(); if (!this.available().length) this.close(); return; }
+    this.close(); this.app.modal.sent(sent);
+  }
+
+  render() {
+    const el = $('#planSheet');
+    el.classList.toggle('off', !this.open);
+    if (!this.open) return;
+    if (this.dragging) return;   // não re-renderiza no meio de um arraste
+    this.reconcile();
+    const v = this.view(), cap = this.app.store.config.capacity, km = x => x.toLocaleString('pt-BR', { maximumFractionDigits: 1 });
+    const total = v.cols.reduce((s, c) => s + c.seq.length, 0), routes = v.cols.filter(c => c.seq.length).length;
+    const chip = (o, i, color) => `<div class="chip" draggable="true" data-oid="${o.id}">
+        ${i != null ? `<span class="n" style="--c:${color}">${i + 1}</span>` : '<span class="n wait" style="--c:var(--faint)">·</span>'}
+        <div class="min-w-0 flex-1"><div class="font-semibold text-[12.5px] truncate">${esc(o.customer)}</div>
+          <div class="text-[11px] muted truncate">${esc(o.bairro)} · ${money(o.value)}${this.draft.foreign.has(o.id) && i != null ? ' · <span style="color:var(--warn)">fora do raio dele</span>' : ''}</div></div>
+        ${o.status === 'preparing' ? '<span class="pill pill-warn !px-1.5 !text-[10px]">preparo</span>' : ''}
+        <select class="chip-move" data-move="${o.id}" title="Mover para…"><option value="">Mover para…</option>${v.cols.map(c => `<option value="${c.b.id}">${esc(first(c.b.name))} · ${esc(c.b.region || '')}</option>`).join('')}<option value="queue">Deixar para depois</option></select>
+      </div>`;
+    const cols = v.cols.map(c => {
+      const over = c.seq.length > cap;
+      return `<div class="pcol" data-col="${c.b.id}" style="--c:${c.b.color}">
+        <div class="px-3 pt-3 pb-2">
+          <div class="flex items-center gap-2"><span class="av !w-7 !h-7 !text-[10px]" style="--c:${c.b.color}">${initials(c.b.name)}</span>
+            <div class="min-w-0 flex-1"><div class="font-semibold truncate">${esc(c.b.name)}</div><div class="text-[11px] muted truncate">${esc(c.b.region || '')}</div></div></div>
+          <div class="flex items-center justify-between mt-2 text-[11.5px]">
+            <span class="num ${over ? '' : 'muted'}" style="${over ? 'color:#e11d48;font-weight:600' : ''}">${c.seq.length}/${cap}${over ? ' · acima da bag' : ''}</span>
+            ${c.m ? `<span class="num muted">${c.m.real ? '' : '≈'}${km(c.m.km)} km · ${Math.round(c.m.min)} min</span>` : ''}
+          </div>
+          ${c.seq.length > 1 ? (c.manual
+            ? `<div class="flex items-center justify-between mt-1.5 text-[11px]"><span style="color:var(--warn)">✋ Ordem manual</span><button class="font-semibold" style="color:var(--c)" data-a="plan-auto" data-id="${c.b.id}">↺ Melhor ordem</button></div>`
+            : `<div class="text-[11px] mt-1.5" style="color:var(--ok)">✓ Melhor ordem · arraste para mudar</div>`) : ''}
+        </div>
+        <div class="pcol-list">${c.seq.map((o, i) => chip(o, i, c.b.color)).join('') || '<div class="text-[11.5px] faint text-center py-6">Arraste pedidos para cá</div>'}</div>
+        ${c.seq.length ? `<div class="p-2 pt-0"><button class="btn btn-soft btn-sm w-full" data-a="plan-one" data-id="${c.b.id}">Confirmar só ${esc(first(c.b.name))}</button></div>` : ''}
+      </div>`;
+    }).join('');
+    const queue = `<div class="pcol" data-col="queue" style="--c:var(--faint)">
+        <div class="px-3 pt-3 pb-2"><div class="font-semibold">Para depois</div><div class="text-[11px] muted">${v.queue.length ? 'Sem lugar nas bags — arraste para um motoboy' : 'Nada pendente'}</div></div>
+        <div class="pcol-list">${v.queue.map(o => chip(o, null)).join('')}</div></div>`;
+    el.innerHTML = `
+      <div class="flex items-center justify-between gap-3 px-5 pt-4 pb-3">
+        <div><div class="ptitle">Montagem de rotas</div><div class="text-[11.5px] muted">${routes} rota${routes === 1 ? '' : 's'} · ${total} pedido${total === 1 ? '' : 's'} · melhor ordem calculada pelas ruas · arraste para trocar</div></div>
+        <div class="flex items-center gap-2">
+          <label class="flex items-center gap-2 text-[12px] muted cursor-pointer mr-1"><input type="checkbox" class="sr-only" data-plan-prep ${this.includePrep ? 'checked' : ''}><span class="tgl"></span>Incluir em preparo</label>
+          <button class="btn btn-soft btn-sm" data-a="plan-rebuild">Redistribuir</button>
+          <button class="btn btn-soft btn-sm" data-a="plan-close">Cancelar</button>
+          <button class="btn btn-red btn-sm" data-a="plan-confirm" ${total ? '' : 'disabled'}>Confirmar ${routes || ''} rota${routes === 1 ? '' : 's'} e enviar</button>
+        </div>
+      </div>
+      <div class="pcols">${cols}${queue}</div>`;
+  }
+  bind() {
+    const el = $('#planSheet');
+    // Kanban: arrasta para outra coluna ou reordena dentro da mesma, na posição exata
+    const dropIndex = (list, y) => { const chips = [...list.querySelectorAll('.chip:not(.dragging)')]; const i = chips.findIndex(c => { const r = c.getBoundingClientRect(); return y < r.top + r.height / 2; }); return { chips, i: i < 0 ? chips.length : i }; };
+    const clearMarks = () => { el.querySelectorAll('.pcol.over').forEach(x => x.classList.remove('over')); el.querySelectorAll('.chip.drop-before').forEach(x => x.classList.remove('drop-before')); el.querySelectorAll('.pcol-list.drop-end').forEach(x => x.classList.remove('drop-end')); };
+    el.addEventListener('dragstart', e => { const c = e.target.closest('.chip'); if (!c) return; this.dragging = c.dataset.oid; e.dataTransfer.setData('text/plain', c.dataset.oid); e.dataTransfer.effectAllowed = 'move'; setTimeout(() => c.classList.add('dragging'), 0); });
+    el.addEventListener('dragend', () => { this.dragging = null; clearMarks(); this.app.store.changed(); });
+    el.addEventListener('dragover', e => {
+      const col = e.target.closest('.pcol'); if (!col) return; e.preventDefault(); clearMarks(); col.classList.add('over');
+      const list = col.querySelector('.pcol-list'), { chips, i } = dropIndex(list, e.clientY);
+      if (chips[i]) chips[i].classList.add('drop-before'); else list.classList.add('drop-end');
+    });
+    el.addEventListener('drop', e => {
+      const col = e.target.closest('.pcol'); if (!col) return; e.preventDefault();
+      const oid = e.dataTransfer.getData('text/plain'), list = col.querySelector('.pcol-list');
+      const all = [...list.querySelectorAll('.chip')], { chips, i } = dropIndex(list, e.clientY);
+      const index = chips[i] ? all.indexOf(chips[i]) : all.length;
+      clearMarks(); this.dragging = null; this.move(oid, col.dataset.col, index);
+    });
+    el.addEventListener('change', e => {
+      if (e.target.dataset.move !== undefined && e.target.value) this.move(e.target.dataset.move, e.target.value);
+      if (e.target.dataset.planPrep !== undefined) { this.includePrep = e.target.checked; this.build(); this.app.store.changed(); }
+    });
+  }
+}
+
+/* =============================================================================
+ * MapView — OpenFreeMap (vetorial, claro/escuro) com fallback raster
+ * ===========================================================================*/
+const STYLE = { light: 'https://tiles.openfreemap.org/styles/liberty', dark: 'https://tiles.openfreemap.org/styles/dark' };
+class MapView {
+  constructor(app) {
+    this.app = app;
+    this.map = L.map('map', { zoomControl: false, zoomSnap: 0.25, attributionControl: true }).setView([STORE.lat, STORE.lng], 13);
+    this.loadBase();
+    this.L = { radius: L.layerGroup().addTo(this.map), zones: L.layerGroup().addTo(this.map), routes: L.layerGroup().addTo(this.map), pins: L.layerGroup().addTo(this.map) };
+    this.storeMarker = L.marker([STORE.lat, STORE.lng], { zIndexOffset: 900, draggable: true, icon: L.divIcon({ className: 'ic', iconSize: [34, 34], iconAnchor: [17, 17], html: '<div class="store"><svg width="30" height="34"><use href="#rl-mark"/></svg></div>' }) })
+      .addTo(this.map).bindTooltip(() => esc(STORE.name), { className: 'tip', direction: 'top', offset: [0, -18] });
+    this.storeMarker.dragging.disable();
+    this.storeMarker.on('dragend', e => { const ll = e.target.getLatLng(); this.app.setStore(ll.lat, ll.lng); });
+    this.map.on('click', e => { if (this.picking) this.app.setStore(e.latlng.lat, e.latlng.lng); });
+    this.histLayer = L.layerGroup().addTo(this.map);
+    this.pins = new Map();
+  }
+  moveStore() { this.storeMarker.setLatLng([STORE.lat, STORE.lng]); }
+  /** Modo "marcar a loja no mapa": clique ou arraste o escudo */
+  pickStore(on) {
+    this.picking = on; on ? this.storeMarker.dragging.enable() : this.storeMarker.dragging.disable();
+    $('#map').classList.toggle('painting-map', on);
+    const bar = $('#paintBar');
+    if (on) { bar.classList.remove('hidden'); bar.innerHTML = `<span>📍 Clique no mapa onde fica a loja — ou arraste o escudo</span><button class="btn btn-accent btn-sm" data-a="store-pick">Concluir</button>`; }
+    else if (!this.app.painter?.active) bar.classList.add('hidden');
+    $('#storePickBtn').textContent = on ? 'Concluir marcação' : '📍 Marcar no mapa';
+  }
+  /** Desenha uma rota do histórico */
+  showHistory(h) {
+    this.histLayer.clearLayers(); if (!h) return;
+    const wps = h.wps, draw = road => {
+      this.histLayer.clearLayers();
+      const line = road ? road.legs.flatMap((l, i) => [wps[i], ...l.pts, wps[i + 1]]) : wps;
+      L.polyline(line.map(p => [p.lat, p.lng]), { color: '#0f172a', weight: 8, opacity: .15 }).addTo(this.histLayer);
+      L.polyline(line.map(p => [p.lat, p.lng]), { color: h.color, weight: 4.5, opacity: .95 }).addTo(this.histLayer);
+      h.stops.forEach((o, i) => L.marker([o.lat, o.lng], { zIndexOffset: 1200, icon: L.divIcon({ className: 'ic', iconSize: [24, 24], iconAnchor: [12, 12], html: `<div class="pin" style="--c:${h.color}">${i + 1}</div>` }) }).bindTooltip(`<b>${esc(o.customer)}</b><br><span style="color:var(--muted)">${esc(o.street)}</span>`, { className: 'tip', direction: 'top', offset: [0, -12] }).addTo(this.histLayer));
+    };
+    draw(this.app.router.get('route', wps));
+    if (!this.app.router.get('route', wps)) this.app.router.request('route', wps).then(r => { if (r && this.app.ui.histOpen === h.id) draw(r); });
+    this.fit(wps.map(p => [p.lat, p.lng]));
+  }
+  theme() { return document.documentElement.classList.contains('dark') ? 'dark' : 'light'; }
+  loadBase() {
+    const raster = [['https://tile.openstreetmap.org/{z}/{x}/{y}.png', '&copy; OpenStreetMap', 'OpenStreetMap'], ['https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}', '&copy; Esri', 'Esri']];
+    const useRaster = i => {
+      if (this.base) this.map.removeLayer(this.base);
+      this.gl = null; $('#map').classList.add('raster-dark');
+      if (i >= raster.length) { this.baseName = 'indisponível'; this.app.ui?.status(); return; }
+      const layer = this.base = L.tileLayer(raster[i][0], { maxZoom: 19, attribution: raster[i][1] }).addTo(this.map);
+      let ok = 0, err = 0;
+      layer.on('tileload', () => ok++);
+      layer.on('tileerror', () => { if (++err >= 4 && !ok && this.base === layer) useRaster(i + 1); });
+      layer.bringToBack(); this.baseName = raster[i][2]; this.app.ui?.status();
+    };
+    try {
+      const c = document.createElement('canvas');
+      if (!L.maplibreGL || !window.maplibregl || !(c.getContext('webgl2') || c.getContext('webgl'))) throw new Error('sem WebGL');
+      const gl = this.base = L.maplibreGL({ style: STYLE[this.theme()], attribution: '<a href="https://openfreemap.org">OpenFreeMap</a> &copy; OpenStreetMap' }).addTo(this.map);
+      this.gl = gl; this.baseName = 'OpenFreeMap';
+      let loaded = false; const m = gl.getMaplibreMap();
+      m.once('load', () => { loaded = true; });
+      m.on('error', () => { if (!loaded && this.base === gl) useRaster(0); });
+      setTimeout(() => { if (!loaded && this.base === gl) useRaster(0); }, 8000);
+    } catch (e) { useRaster(0); }
+  }
+  applyTheme() { if (this.gl) try { this.gl.getMaplibreMap().setStyle(STYLE[this.theme()]); } catch (e) { } }
+
+  /** Enquadra considerando os painéis abertos por cima do mapa */
+  fit(bounds, maxZoom = 15) {
+    const lp = parseInt(getComputedStyle(document.body).getPropertyValue('--lp')) || 0, rp = parseInt(getComputedStyle(document.body).getPropertyValue('--rp')) || 0;
+    this.map.flyToBounds(bounds, { paddingTopLeft: [lp + 40, 70], paddingBottomRight: [rp + 40, 30], maxZoom, duration: .6 });
+  }
+  center() { const r = this.app.store.config.radiusKm, n = Geo.dest(STORE, 0, r), s = Geo.dest(STORE, 180, r), e = Geo.dest(STORE, 90, r), w = Geo.dest(STORE, 270, r); this.fit([[s.lat, w.lng], [n.lat, e.lng]], 16); }
+
+  render() {
+    const { store, painter } = this.app, cfg = store.config;
+    Object.values(this.L).forEach(g => g.clearLayers()); this.pins.clear();
+    L.circle([STORE.lat, STORE.lng], { radius: cfg.radiusKm * 1000, color: '#64748b', weight: 1.5, opacity: .55, dashArray: '5 7', fill: false, interactive: false }).addTo(this.L.radius);
+
+    store.boys.forEach(b => {
+      if (!b.zone) return;
+      const editing = painter?.boyId === b.id;
+      L.geoJSON(b.zone, { style: { color: b.color, weight: editing ? 2 : 1, opacity: editing ? .9 : .45, fillColor: b.color, fillOpacity: editing ? .2 : .09 }, interactive: !painter?.active })
+        .on('click', () => this.app.ui.focusBoy(b.id)).addTo(this.L.zones);
+      try { let c = turf.centerOfMass(b.zone); if (!turf.booleanPointInPolygon(c, b.zone)) c = turf.pointOnFeature(b.zone); const [lng, lat] = c.geometry.coordinates; L.marker([lat, lng], { interactive: false, zIndexOffset: -1000, icon: L.divIcon({ className: 'ic', iconSize: [0, 0], html: (() => { const n = b.status === 'store' ? b.bag.length + b.next.length : b.waiting.length; return `<div class="zl ${n ? '' : 'empty'}" style="--c:${b.color}">${esc(b.region || '')}<span style="font-weight:500;opacity:.85">· ${esc(first(b.name))}</span>${n ? `<span class="zn">${n}</span>` : ''}</div>`; })() }) }).addTo(this.L.zones); } catch (e) { }
+    });
+
+    const draw = (b, wps, road, planned) => {
+      if (road) {
+        const leg = i => [wps[i], ...road.legs[i].pts, wps[i + 1]].map(p => [p.lat, p.lng]);
+        L.polyline(road.legs.slice(0, -1).flatMap((_, i) => leg(i)), { color: b.color, weight: planned ? 3.5 : 4.5, opacity: planned ? .9 : .75, className: planned ? 'flow' : '', interactive: false }).addTo(this.L.routes);
+        L.polyline(leg(road.legs.length - 1), { color: b.color, weight: 2, opacity: .25, interactive: false }).addTo(this.L.routes);
+      } else L.polyline(wps.slice(0, -1).map(p => [p.lat, p.lng]), { color: b.color, weight: 2, opacity: .45, dashArray: '2 6', interactive: false }).addTo(this.L.routes);
+    };
+    const plan = this.app.planner?.open ? this.app.planner.view() : null, inPlan = new Map();
+    if (plan) plan.cols.forEach(c => { c.seq.forEach((o, i) => inPlan.set(o.id, { b: c.b, seq: i + 1 })); if (c.seq.length) draw(c.b, c.wps, c.road, true); });
+    store.boys.forEach(b => { if (!plan && b.status === 'store' && b.bag.length) draw(b, [STORE, ...b.bag, STORE], b.plan?.road, true); if (b.route) draw(b, b.route.wps, b.route.road, false); });
+
+    store.orders.forEach(o => {
+      if (o.status === 'delivered') return;
+      const pp = plan && o.status !== 'route' ? inPlan.get(o.id) : null;
+      const b = pp ? pp.b : (plan && o.status !== 'route' ? null : o.boyId && store.boy(o.boyId)), c = b ? b.color : '#94a3b8';
+      let cls = 'pin', txt = pp ? pp.seq : (o.seq || ''), size = 22;
+      if (!b) { cls += ' gray'; txt = ''; size = 14; }
+      else if (o.status !== 'route' && !pp) { if (o.slot !== 'bag') { cls += ' queue'; txt = ''; size = 14; } else if (o.status === 'preparing') cls += ' wait'; }
+      if (o.farAway && o.status !== 'route') cls += ' out';
+      const m = L.marker([o.lat, o.lng], { zIndexOffset: 200, icon: L.divIcon({ className: 'ic', iconSize: [size, size], iconAnchor: [size / 2, size / 2], html: `<div class="${cls}" style="--c:${c}">${txt}</div>` }) }).addTo(this.L.pins);
+      m.bindTooltip(`<b>${esc(o.customer)}</b> · ${money(o.value)}<br><span style="color:var(--muted)">${esc(o.street)} · ${esc(o.bairro)}</span>${o.farAway ? '<br><b style="color:#e11d48">fora do raio de entrega</b>' : ''}${b ? `<br><span style="color:${b.color};font-weight:600">${esc(first(b.name))}${o.seq ? ` · ${o.seq}ª parada` : ''}</span>` : ''}`, { className: 'tip', direction: 'top', offset: [0, -12] });
+      m.on('click', () => { if (!painter?.active) this.app.ui.focusOrder(o.id, false); });
+      this.pins.set(o.id, m);
+    });
+  }
+}
+
+/* =============================================================================
+ * UI — barra de ícones, painéis, listas e valores
+ * ===========================================================================*/
+class UI {
+  constructor(app) {
+    this.app = app; this.left = 'orders'; this.right = true; this.otab = 'queue';
+    try { const s = JSON.parse(localStorage.getItem(SAVE_KEY + '.ui')); if (s) { this.left = s.left; this.right = s.right; } } catch (e) { }
+    this.bind(); this.layout();
+  }
+
+  /* ---------- painéis ---------- */
+  openPanel(id, force) {
+    if (id !== 'history' && this.histOpen) { this.histOpen = null; this.app.map?.showHistory(null); }
+    if (this.app.planner?.open) this.app.planner.close();
+    if (id === 'boys') this.right = force ? true : !this.right;
+    else this.left = this.left === id && !force ? null : id;
+    try { localStorage.setItem(SAVE_KEY + '.ui', JSON.stringify({ left: this.left, right: this.right })); } catch (e) { }
+    this.layout(); if (this.left === 'history') this.renderHistory(true);
+  }
+  layout() {
+    const wide = innerWidth > 900;
+    $('#panelLeft').classList.toggle('off', !this.left);
+    $$('#panelLeft .view').forEach(v => v.classList.toggle('on', v.dataset.view === this.left));
+    $('#panelRight').classList.toggle('off', !this.right || (!wide && !!this.left));
+    $$('.rail-btn[data-a="panel"]').forEach(b => b.classList.toggle('active', b.dataset.id === 'boys' ? this.right : b.dataset.id === this.left));
+    document.body.style.setProperty('--lp', (this.left ? (wide ? 420 : innerWidth) : 68) + 'px');
+    document.body.style.setProperty('--rp', (this.right && wide ? 372 : 0) + 'px');
+    $('#btnTheme').innerHTML = document.documentElement.classList.contains('dark') ? ICON.sun : ICON.moon;
+  }
+
+  bind() {
+    const app = this.app;
+    addEventListener('resize', () => this.layout());
+    $('#cfgRadius').oninput = e => { app.store.config.radiusKm = +e.target.value; $('#radiusVal').textContent = `${e.target.value} km`; app.store.save(); app.store.changed(); };
+    $('#cfgAuto').onchange = e => { app.store.config.autoDispatch = e.target.checked; app.store.save(); app.store.changed(); };
+    $('#cfgSim').onchange = e => app.setAuto(e.target.checked);
+    $('#payDelivery').oninput = e => { app.store.config.payDelivery = Math.max(0, +e.target.value || 0); app.store.save(); this.renderMoney(); };
+    $('#payDaily').oninput = e => { app.store.config.payDaily = Math.max(0, +e.target.value || 0); app.store.save(); this.renderMoney(); };
+    $('#payKm').oninput = e => { app.store.config.payKm = Math.max(0, +e.target.value || 0); app.store.save(); this.renderMoney(); };
+    // Local da loja
+    $('#storeName').oninput = e => { STORE.name = e.target.value || 'Minha lanchonete'; app.store.config.store = { lat: STORE.lat, lng: STORE.lng, name: STORE.name }; app.store.save(); };
+    $('#storeSearch').oninput = e => { clearTimeout(this._geoT); const q = e.target.value.trim(); if (q.length < 4) { $('#storeResults').innerHTML = ''; return; } this._geoT = setTimeout(() => this.geocode(q), 450); };
+    // Histórico
+    $('#histDate').value = dayKey(Date.now());
+    $('#histDate').onchange = () => this.renderHistory(true);
+    $('#histBoy').onchange = () => this.renderHistory(true);
+    $('#zonesBody').addEventListener('input', e => {
+      const st = app.store, cfg = st.config, t = e.target;
+      if (t.dataset.sname) { const v = t.value.trim(); if (v) cfg.sectorNames[t.dataset.sname] = v; else delete cfg.sectorNames[t.dataset.sname]; st.save(); app.map.render(); this.renderBoys(); }
+      if (t.dataset.zname) { const b = st.boy(t.dataset.zname); if (b) { b.zoneName = t.value.trim(); st.save(); st.changed(); } }
+      if (t.dataset.rotate !== undefined) { cfg.sectorRotate = +t.value; t.previousElementSibling.lastElementChild.textContent = cfg.sectorRotate + '°'; st.save(); st.changed(); }
+    });
+    $('#zonesBody').addEventListener('change', e => {
+      const t = e.target; if (t.dataset.change !== 'sector-boy') return;
+      const st = app.store, ord = st.config.sectorOrder, i = +t.dataset.i, j = ord.indexOf(t.value);
+      if (j >= 0 && j !== i) [ord[i], ord[j]] = [ord[j], ord[i]];   // troca os dois motoboys de raio
+      t.blur(); st.save(); st.changed();
+    });
+    $('#zonesBody').addEventListener('focusout', () => setTimeout(() => this.app.map.render(), 0));
+    $('#listMoney').addEventListener('input', e => {
+      const id = e.target.dataset.adjust; if (!id) return;
+      const b = app.store.boy(id); if (!b) return;
+      app.store.led(b.name).adjust = +e.target.value || 0; app.store.save();
+      clearTimeout(this._adjT); this._adjT = setTimeout(() => { e.target.blur(); this.renderMoney(); }, 900);
+    });
+
+    document.addEventListener('click', e => {
+      const el = e.target.closest('[data-a]'); if (!el || el.disabled) return;
+      const { a, id } = el.dataset, st = app.store, cfg = st.config;
+      switch (a) {
+        case 'panel': this.openPanel(id); break;
+        case 'theme': {
+          document.documentElement.classList.toggle('dark'); cfg.theme = document.documentElement.classList.contains('dark') ? 'dark' : 'light';
+          st.save(); this.layout(); app.map.applyTheme(); break;
+        }
+        case 'otab': this.otab = id; $$('#orderTabs button').forEach(b => b.classList.toggle('active', b.dataset.id === id)); this.renderOrders(); this.tick(); break;
+        case 'new-order': app.newOrder(); break;
+        case 'step': { const lim = { capacity: [1, 8], slaMin: [1, 45] }[id]; cfg[id] = clamp(cfg[id] + +el.dataset.d, ...lim); st.save(); st.changed(); this.renderSettings(); break; }
+        case 'speed': app.clock.speed = +id; $$('#speedSeg button').forEach(b => b.classList.toggle('active', b === el)); break;
+        case 'zoom': app.map.map.setZoom(app.map.map.getZoom() + +id); break;
+        case 'center': app.map.center(); break;
+        case 'ready': { e.stopPropagation(); const o = st.order(id); if (o?.status === 'preparing') { o.status = 'ready'; st.changed(); } break; }
+        case 'done': { e.stopPropagation(); const o = st.order(id); if (o) app.dispatcher.delivered(o); break; }
+        case 'order': if (!app.painter.active) this.focusOrder(id, true); break;
+        case 'boy': this.focusBoy(id, true); break;
+        case 'go': app.dispatcher.dispatch(st.boy(id)); break;
+        case 'back': { const b = st.boy(id), hid = b?.route?.histId; app.dispatcher.back(b); if (b) this.toast(`<span class="dot" style="--c:${b.color}"></span>Rota de ${esc(first(b.name))} concluída e salva no histórico <button class="btn btn-soft btn-sm !h-7 ml-1" data-a="hist-goto" data-id="${hid || ''}">Ver</button>`); break; }
+        case 'hist-goto': { $('#histDate').value = dayKey(Date.now()); $('#histBoy').value = ''; this.openPanel('history', true); if (id) { this.histOpen = id; app.map.showHistory(app.history.get(id)); } this.renderHistory(true); break; }
+        case 'paint': app.painter.start(id); break;
+        case 'erase': app.painter.erase = !app.painter.erase; app.painter.bar(); break;
+        case 'paint-done': app.painter.stop(); break;
+        case 'add-boy': app.modal.newBoy(); break;
+        case 'del-boy': {
+          const b = st.boy(id); if (!b) break;
+          if (b.status !== 'store') { this.toast('Aguarde ele voltar à loja para remover'); break; }
+          app.modal.confirm(`Remover ${esc(first(b.name))}?`, 'A área será redividida entre os motoboys que ficam.', 'Remover', () => { if (app.painter.boyId === id) app.painter.stop(); st.removeBoy(id); });
+          break;
+        }
+        case 'share': app.modal.open(id); break;
+        case 'modal-close': app.modal.close(); break;
+        case 'copy-link': app.modal.copy(app.modal.link); break;
+        case 'copy-summary': app.modal.copy(this.summary(), 'Resumo copiado'); break;
+        case 'adj-deliv': { const b = st.boy(id); if (b) { const l = st.led(b.name); l.deliveries = Math.max(0, l.deliveries + +el.dataset.d); st.save(); this.renderMoney(); } break; }
+        case 'money-rules': this.hideRules = !this.hideRules; this.renderMoney(); break;
+        case 'zone-mode': {
+          if (cfg.zoneMode === id) break;
+          if (id === 'free' && !st.boys.some(b => b.paint)) st.boys.forEach(b => b.paint = b.zone);   // começa da divisão atual
+          if (id === 'auto') app.painter.stop();
+          cfg.zoneMode = id; st.save(); st.changed(); break;
+        }
+        case 'free-from-auto': app.modal.confirm('Recomeçar as zonas?', 'As zonas pintadas serão trocadas pela divisão automática atual. Depois você ajusta com o lápis.', 'Recomeçar', () => {
+          const N = st.boys.length; [...st.boys].sort((a, b) => a.slot - b.slot).forEach((b, i) => b.paint = defaultZone(i, N, cfg.radiusKm, cfg.sectorRotate)); st.save(); st.changed(); }); break;
+        case 'radius-edit': this.radiusEdit = !this.radiusEdit; this.renderZones(); break;
+        case 'panel-zones': e.stopPropagation(); this.openPanel('zones', true); break;
+        case 'plan-start': app.planner.start(); break;
+        case 'plan-close': app.planner.close(); break;
+        case 'plan-rebuild': app.planner.build(); st.changed(); break;
+        case 'plan-confirm': app.planner.confirm(); break;
+        case 'plan-one': app.planner.confirm(id); break;
+        case 'plan-auto': app.planner.autoOrder(id); break;
+        case 'store-pick': app.map.pickStore(!app.map.picking); break;
+        case 'store-result': { const r = this.geoResults?.[+id]; if (r) { app.setStore(r.lat, r.lng); $('#storeResults').innerHTML = ''; $('#storeSearch').value = r.label; app.map.center(); this.toast('Local da loja atualizado'); } break; }
+        case 'hist-open': { this.histOpen = this.histOpen === id ? null : id; app.map.showHistory(this.histOpen ? app.history.get(id) : null); this.renderHistory(true); break; }
+        case 'hist-share': { e.stopPropagation(); const h = app.history.get(id); if (h) app.modal.open(null, h.stops, { name: h.boy, color: h.color, phone: st.boys.find(b => b.name === h.boy)?.phone || '' }); break; }
+        case 'reset-day': app.modal.confirm('Zerar valores do dia?', 'Entregas, viagens e km de hoje voltam para zero.', 'Zerar', () => { st.ledger = { date: today(), boys: {} }; st.save(); this.renderMoney(); }); break;
+      }
+    });
+  }
+
+  /* ---------- reconciliação (atualiza só o que mudou) ---------- */
+  sync(box, items, key, html) {
+    const old = new Map([...box.children].filter(el => el.dataset.k).map(el => [el.dataset.k, el])); let prev = null;
+    [...box.children].forEach(el => { if (!el.dataset.k) el.remove(); });
+    items.forEach(it => {
+      const k = key(it), h = html(it); let el = old.get(k);
+      if (el) { old.delete(k); if (el._h !== h) { const n = this.el(h); n._h = h; el.replaceWith(n); el = n; } }
+      else { el = this.el(h); el._h = h; if (this.ready) el.classList.add('new'); }
+      const ref = prev ? prev.nextSibling : box.firstChild; if (el !== ref) box.insertBefore(el, ref); prev = el;
+    });
+    old.forEach(el => el.remove());
+  }
+  el(h) { const t = document.createElement('template'); t.innerHTML = h.trim(); return t.content.firstElementChild; }
+
+  render() {
+    const st = this.app.store, queue = st.queue(), out = st.boys.filter(b => b.status !== 'store').length;
+    this.renderOrders(); this.renderBoys(); this.renderMoney(); this.renderSettings(); this.renderZones();
+    $('#badgeOrders').hidden = !queue.length; $('#badgeOrders').textContent = queue.length;
+    const readyN = queue.filter(o => o.status === 'ready').length;
+    $('#statsPill').innerHTML = `<span><b class="num">${queue.length}</b> <span class="muted">na cozinha</span></span><span class="faint">·</span><span><b class="num">${st.boys.length - out}</b> <span class="muted">na loja</span></span><span class="faint">·</span><span><b class="num">${out}</b> <span class="muted">em rota</span></span>
+      ${this.app.planner?.open ? '' : `<button class="btn btn-red btn-sm !rounded-full !h-8" data-a="plan-start">Montar rotas${readyN ? ` <span class="rounded-full bg-white/25 px-1.5 text-[11px]">${readyN}</span>` : ''}</button>`}`;
+    this.app.planner?.render(); this.renderHistory();
+    this.status(); this.ready = true; this.tick();
+  }
+
+  renderOrders() {
+    const st = this.app.store, queue = st.queue().sort((a, b) => b.createdAt - a.createdAt), route = st.onRoute();
+    $('#cQueue').textContent = queue.length; $('#cRoute').textContent = route.length;
+    const list = this.otab === 'queue' ? queue : route, box = $('#listOrders');
+    this.sync(box, list, o => o.id, o => this.orderHTML(o));
+    if (!list.length) box.innerHTML = `<div class="empty">${this.otab === 'queue' ? 'Nenhum pedido na cozinha' : 'Nenhum pedido em rota'}</div>`;
+  }
+  orderHTML(o) {
+    const b = o.boyId && this.app.store.boy(o.boyId);
+    let left;
+    if (o.status === 'preparing') left = `<span class="flex items-center gap-2 muted"><span class="bar"><i data-prep="${o.id}"></i></span>preparando</span>`;
+    else if (o.status === 'ready') left = `<span class="pill pill-ok !py-0.5">pronto</span>`;
+    else left = `<span class="muted">saiu ${hhmm(o.leftAt)}</span>`;
+    const where = !b ? 'sem zona' : o.status === 'route' || o.slot === 'bag' ? `${o.seq}ª parada` : o.slot === 'wait' ? 'aguarda a volta' : 'próxima viagem';
+    const right = `<span class="flex items-center gap-1.5 muted">${b ? `<span class="dot" style="--c:${b.color}"></span>${esc(first(b.name))} · ` : ''}${where}</span>`;
+    const waiting = o.status === 'preparing' || o.status === 'ready';
+    return `<div data-k="${o.id}" data-a="order" data-id="${o.id}" class="order" style="--c:${b ? b.color : 'var(--line)'}">
+      <div class="flex justify-between gap-3"><span class="font-semibold truncate">${esc(o.customer)}</span>${waiting ? `<span class="num text-[12px] font-medium" data-since="${o.createdAt}"></span>` : `<span class="num text-[12px] muted">${money(o.value)}</span>`}</div>
+      <div class="text-[12px] muted truncate">${esc(o.bairro)}${waiting ? ` · ${money(o.value)}` : ''}${o.farAway ? ' · <span style="color:#e11d48">fora do raio</span>' : ''}</div>
+      <div class="flex justify-between items-center gap-2 mt-2 text-[11.5px]">${left}${right}</div>
+      ${o.status === 'preparing' ? `<button class="act btn btn-soft btn-sm" data-a="ready" data-id="${o.id}">Marcar pronto</button>` : ''}
+      ${o.status === 'route' ? `<button class="act btn btn-soft btn-sm" data-a="done" data-id="${o.id}">Entregue</button>` : ''}
+    </div>`;
+  }
+
+  renderBoys() {
+    const st = this.app.store, boys = [...st.boys].sort((a, b) => a.slot - b.slot), box = $('#listBoys');
+    this.sync(box, boys, b => b.id, b => this.boyHTML(b));
+    if (!boys.length) box.innerHTML = `<div class="empty">Nenhum motoboy no turno.<br>Clique em <b>Adicionar</b>.</div>`;
+    const out = boys.filter(b => b.status !== 'store').length;
+    $('#boysSub').textContent = `${boys.length} no turno · ${out} em rota`;
+  }
+  boyHTML(b) {
+    const st = this.app.store, cap = st.config.capacity, painting = this.app.painter?.boyId === b.id;
+    const free = st.config.zoneMode === 'free';
+    const onRoute = b.status !== 'store';
+    const head = `<div class="flex items-center gap-3">
+        <button class="av" style="--c:${b.color}" data-a="boy" data-id="${b.id}" title="Ver no mapa">${initials(b.name)}</button>
+        <div class="flex-1 min-w-0">
+          <div class="flex items-center gap-2"><span class="font-semibold truncate">${esc(b.name)}</span>${onRoute ? '<span class="pill pill-blue">em rota</span>' : '<span class="pill pill-ok">na loja</span>'}</div>
+          <div class="text-[11.5px] faint truncate flex items-center gap-1.5 mt-0.5">${b.zone ? `<button class="rpill" style="--c:${b.color}" data-a="panel-zones" title="Trocar raio">◔ ${esc(b.region)}</button>` : '<span style="color:var(--warn)">sem zona</span>'}<span class="truncate">${esc(b.moto || '')}</span></div>
+        </div>
+        ${free ? `<button class="icon-btn ${painting ? 'on' : ''}" style="--c:${b.color}" data-a="paint" data-id="${b.id}" title="Pintar zona">${ICON.pencil}</button>` : ''}
+        <button class="icon-btn danger" data-a="del-boy" data-id="${b.id}" title="Remover motoboy">${ICON.trash}</button>
+      </div>`;
+    const share = `<button class="btn btn-soft btn-sm flex-1" data-a="share" data-id="${b.id}">${ICON.phone} Enviar rota</button>`;
+
+    if (!onRoute) {
+      const p = b.plan;
+      return `<div data-k="${b.id}" class="boy ${painting ? 'painting' : ''}" style="--c:${b.color}">${head}
+        ${b.bag.length ? `
+          <ol class="stops">${b.bag.map((o, i) => `<li><span class="n ${o.status === 'ready' ? '' : 'wait'}">${i + 1}</span><span class="flex-1 truncate">${esc(o.bairro)}</span><span class="text-[11.5px] ${o.status === 'ready' ? '' : 'faint'}" style="${o.status === 'ready' ? 'color:var(--ok)' : ''}">${o.status === 'ready' ? 'pronto' : 'preparando'}</span></li>`).join('')}</ol>
+          <div class="flex items-center justify-between mt-3 text-[12px]">
+            <span class="muted num">${b.bag.length}/${cap} · ${p.real ? '' : '≈'}${p.km.toFixed(1)} km · ${Math.round(p.min)} min</span>
+            ${b.ready ? `<span class="pill pill-ok">pronto p/ sair</span>` : p.optimal ? `<span class="text-[11px]" style="color:var(--ok)">✓ melhor ordem</span>` : `<span class="text-[11px] faint">calculando…</span>`}
+          </div>
+          ${b.next.length ? `<div class="text-[11.5px] faint mt-1">+${b.next.length} para a próxima viagem</div>` : ''}
+          <div class="flex gap-2 mt-3"><button class="btn btn-accent btn-sm flex-1" data-a="go" data-id="${b.id}" ${b.bag.some(o => o.status === 'ready') ? '' : 'disabled'}>Despachar</button>${share}</div>`
+        : `<div class="text-[12px] faint mt-3">${b.zone ? `Nenhum pedido no ${esc(b.region)}` : 'Clique no lápis e contorne a área dele no mapa'}</div>`}
+      </div>`;
+    }
+    const r = b.route, orders = r.ids.map(id => st.order(id)).filter(Boolean);
+    return `<div data-k="${b.id}" class="boy ${painting ? 'painting' : ''}" style="--c:${b.color}">${head}
+      <div class="text-[12px] muted mt-3">Saiu ${hhmm(r.leftAt)} · volta prevista <b style="color:var(--text)">${hhmm(r.leftAt + r.m.backMin * 60000)}</b> · ${r.m.real ? '' : '≈'}${r.m.km.toFixed(1)} km</div>
+      <ol class="stops">${orders.map((o, i) => { const done = o.status === 'delivered'; return `<li class="${done ? 'opacity-50' : ''}"><span class="n ${done ? 'done' : ''}">${done ? '✓' : i + 1}</span><span class="flex-1 truncate">${esc(o.bairro)}</span><span class="text-[11.5px] faint">${done ? 'entregue' : esc(first(o.customer))}</span></li>`; }).join('')}</ol>
+      ${b.waiting.length ? `<div class="text-[11.5px] faint mt-2">+${b.waiting.length} da zona aguardando a volta</div>` : ''}
+      <div class="flex gap-2 mt-3">${orders.some(o => o.status === 'route') ? share : ''}<button class="btn btn-accent btn-sm flex-1" data-a="back" data-id="${b.id}" title="Marca as entregas, libera o motoboy e salva no histórico">✓ Concluída</button></div>
+    </div>`;
+  }
+
+  renderMoney() {
+    const st = this.app.store, cfg = st.config, boys = [...st.boys].sort((a, b) => a.slot - b.slot);
+    $('#moneyDate').textContent = new Date().toLocaleDateString('pt-BR', { weekday: 'long', day: '2-digit', month: 'long' });
+    [['#payDaily', 'payDaily'], ['#payDelivery', 'payDelivery'], ['#payKm', 'payKm']].forEach(([id, k]) => { if (document.activeElement !== $(id)) $(id).value = cfg[k]; });
+    $('#moneyRules').hidden = this.hideRules;
+    const km = v => v.toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+    let total = 0, deliv = 0, kms = 0, pend = 0;
+    const cards = boys.map(b => {
+      const p = st.pay(b); total += p.total; deliv += p.l.deliveries; kms += p.l.km; pend += p.pendingValue;
+      const seg = [['#94a3b8', p.daily], [b.color, p.deliv], ['#f59e0b', p.km]].filter(x => x[1] > 0);
+      const sum = seg.reduce((s, x) => s + x[1], 0) || 1;
+      return `<div class="mcard" style="--c:${b.color}">
+        <div class="flex items-center gap-3">
+          <span class="av" style="--c:${b.color}">${initials(b.name)}</span>
+          <div class="flex-1 min-w-0"><div class="font-semibold truncate">${esc(b.name)}</div>
+            <div class="text-[11.5px] muted num">${p.l.deliveries} entrega${p.l.deliveries === 1 ? '' : 's'} · ${p.l.trips} viage${p.l.trips === 1 ? 'm' : 'ns'} · ${km(p.l.km)} km</div></div>
+          <div class="text-[18px] font-semibold num tracking-tight">${money(p.total)}</div>
+        </div>
+        <div class="mbar">${seg.map(([c, v]) => `<i style="width:${v / sum * 100}%;background:${c}"></i>`).join('')}</div>
+        <div class="mt-2.5">
+          <div class="mline"><span>Diária</span><span class="num">${money(p.daily)}</span></div>
+          <div class="mline"><span>Entregas · ${p.l.deliveries} × ${money(cfg.payDelivery)}</span><span class="num">${money(p.deliv)}</span></div>
+          ${cfg.payKm ? `<div class="mline"><span>Km · ${km(p.l.km)} × ${money(cfg.payKm)}</span><span class="num">${money(p.km)}</span></div>` : ''}
+          ${p.adjust ? `<div class="mline"><span>${p.adjust > 0 ? 'Bônus' : 'Desconto / vale'}</span><span class="num" style="color:${p.adjust > 0 ? 'var(--ok)' : '#e11d48'}">${money(p.adjust)}</span></div>` : ''}
+          ${p.pending ? `<div class="mline"><span>Em rota agora</span><span class="num" style="color:#3b82f6">+${p.pending} · ${money(p.pendingValue)} a receber</span></div>` : ''}
+        </div>
+        <div class="flex items-center justify-between gap-2 mt-3 pt-3 border-t" style="border-color:var(--line)">
+          <div class="flex items-center gap-2 text-[11.5px] muted">Entregas
+            <div class="mini-step"><button data-a="adj-deliv" data-id="${b.id}" data-d="-1">−</button><b class="num">${p.l.deliveries}</b><button data-a="adj-deliv" data-id="${b.id}" data-d="1">+</button></div></div>
+          <div class="flex items-center gap-2 text-[11.5px] muted">Ajuste
+            <div class="money-inp !w-[92px] !h-[28px]"><span>R$</span><input class="num" type="number" step="5" data-adjust="${b.id}" value="${p.adjust || ''}" placeholder="0"></div></div>
+        </div>
+      </div>`;
+    });
+    // não recria a lista enquanto alguém digita um ajuste
+    if (!$('#listMoney').contains(document.activeElement)) $('#listMoney').innerHTML = cards.join('') || '<div class="empty">Sem motoboys no turno</div>';
+    $('#moneyTotal').textContent = money(total);
+    $('#moneyPending').textContent = pend ? `+ ${money(pend)} das entregas em rota agora` : `${boys.length} motoboy${boys.length === 1 ? '' : 's'} no turno`;
+    $('#mDeliv').textContent = deliv;
+    $('#mKm').textContent = km(kms);
+    $('#mAvg').textContent = deliv ? money(total / deliv) : '—';
+  }
+  summary() {
+    const st = this.app.store, cfg = st.config; let total = 0;
+    const lines = [...st.boys].sort((a, b) => a.slot - b.slot).map(b => {
+      const p = st.pay(b); total += p.total;
+      return `*${b.name}* — ${money(p.total)}\n   Diária ${money(p.daily)} · ${p.l.deliveries} entregas ${money(p.deliv)}${cfg.payKm ? ` · ${p.l.km.toFixed(1)} km ${money(p.km)}` : ''}${p.adjust ? ` · ajuste ${money(p.adjust)}` : ''}`;
+    });
+    return `📋 *Fechamento ${new Date().toLocaleDateString('pt-BR')}*\n\n${lines.join('\n\n')}\n\n💰 *Total: ${money(total)}*`;
+  }
+
+  /** Busca de endereço (Photon/OSM, sem API key) com fallback Nominatim */
+  async geocode(q) {
+    const box = $('#storeResults'); box.innerHTML = '<div class="px-3 py-2 text-[12px] muted">Buscando…</div>';
+    let res = [];
+    try {
+      const j = await (await fetch(`https://photon.komoot.io/api/?q=${encodeURIComponent(q)}&lat=${STORE.lat}&lon=${STORE.lng}&limit=5`)).json();
+      res = j.features.map(f => { const p = f.properties; return { lat: f.geometry.coordinates[1], lng: f.geometry.coordinates[0], label: [p.name, p.street && `${p.street}${p.housenumber ? ', ' + p.housenumber : ''}`, p.district, p.city, p.state].filter(Boolean).filter((x, i, a) => a.indexOf(x) === i).join(' · ') }; });
+    } catch (e) {
+      try { const j = await (await fetch(`https://nominatim.openstreetmap.org/search?format=json&limit=5&countrycodes=br&q=${encodeURIComponent(q)}`)).json(); res = j.map(r => ({ lat: +r.lat, lng: +r.lon, label: r.display_name })); } catch (e2) { res = []; }
+    }
+    this.geoResults = res;
+    box.innerHTML = res.length ? res.map((r, i) => `<button class="block w-full text-left px-3 py-2 text-[12px] hover:bg-[var(--hover)] truncate" data-a="store-result" data-id="${i}">📍 ${esc(r.label)}</button>`).join('') : '<div class="px-3 py-2 text-[12px] muted">Nada encontrado — use “Marcar no mapa”</div>';
+  }
+
+  renderHistory(force) {
+    if (this.left !== 'history' && !force) return;
+    const h = this.app.history, day = $('#histDate').value || dayKey(Date.now()), who = $('#histBoy').value;
+    const names = [...new Set(h.items.map(x => x.boy).concat(this.app.store.boys.map(b => b.name)))];
+    const sel = $('#histBoy'), cur = sel.value;
+    const opts = `<option value="">Todos os motoboys</option>` + names.map(n => `<option ${n === cur ? 'selected' : ''}>${esc(n)}</option>`).join('');
+    if (sel._h !== opts) { sel.innerHTML = opts; sel._h = opts; }
+    const list = h.items.filter(x => dayKey(x.leftAt) === day && (!who || x.boy === who)).sort((a, b) => b.leftAt - a.leftAt);
+    const deliv = list.reduce((s, x) => s + x.stops.length, 0), km = list.reduce((s, x) => s + (x.km || 0), 0);
+    $('#histSub').textContent = new Date(day + 'T12:00').toLocaleDateString('pt-BR', { weekday: 'long', day: '2-digit', month: 'long' });
+    $('#histStats').innerHTML = `<div class="stat"><b class="num">${list.length}</b><span>rotas</span></div><div class="stat"><b class="num">${deliv}</b><span>entregas</span></div><div class="stat"><b class="num">${km.toLocaleString('pt-BR', { maximumFractionDigits: 1 })}</b><span>km</span></div>`;
+    const by = { montagem: 'Montagem', manual: 'Manual', auto: 'Automático' };
+    const html = list.map(x => {
+      const open = this.histOpen === x.id, dur = x.backAt ? Math.round((x.backAt - x.leftAt) / 60000) : null;
+      return `<div class="hcard ${open ? 'open' : ''}" style="--c:${x.color}" data-a="hist-open" data-id="${x.id}">
+        <div class="flex items-center gap-3 pl-2">
+          <span class="av !w-8 !h-8 !text-[11px]" style="--c:${x.color}">${initials(x.boy)}</span>
+          <div class="flex-1 min-w-0"><div class="font-semibold truncate">${esc(x.boy)} <span class="faint font-normal">· ${esc(x.region || '')}</span></div>
+            <div class="text-[11.5px] muted num">${hhmm(x.leftAt)} → ${x.backAt ? hhmm(x.backAt) : '<span style="color:#3b82f6">em rota</span>'}${dur != null ? ` · ${dur} min` : ''} · ${x.stops.length} entrega${x.stops.length === 1 ? '' : 's'} · ${(x.km || 0).toLocaleString('pt-BR', { maximumFractionDigits: 1 })} km</div></div>
+          <div class="flex flex-col items-end gap-1"><span class="pill ${x.backAt ? 'pill-ok' : 'pill-blue'}">${x.backAt ? '✓ Concluída' : 'Em rota'}</span><span class="text-[10.5px] faint">${by[x.by] || x.by}</span></div>
+        </div>
+        ${open ? `<ol class="stops pl-2">${x.stops.map((o, i) => `<li><span class="n" style="--c:${x.color}">${i + 1}</span><span class="flex-1 truncate">${esc(o.customer)} <span class="muted">· ${esc(o.street)}, ${esc(o.bairro)}</span></span><span class="text-[11.5px] muted num">${money(o.value)}</span></li>`).join('')}</ol>
+          <div class="flex items-center justify-between mt-3 pl-2"><span class="text-[11.5px] muted">Pedidos: <b style="color:var(--text)">${money(x.stops.reduce((s, o) => s + (o.value || 0), 0))}</b></span>
+          <button class="btn btn-soft btn-sm" data-a="hist-share" data-id="${x.id}">${ICON.phone} Reenviar rota</button></div>` : ''}
+      </div>`;
+    }).join('') || `<div class="empty">Nenhuma rota neste dia</div>`;
+    if ($('#listHist')._h !== html) { $('#listHist').innerHTML = html; $('#listHist')._h = html; }
+  }
+
+  renderZones() {
+    if (document.activeElement !== $('#storeName')) $('#storeName').value = STORE.name;
+    $('#storeCoords').textContent = `${STORE.lat.toFixed(5)}, ${STORE.lng.toFixed(5)}`;
+    const st = this.app.store, c = st.config, free = c.zoneMode === 'free', boys = st.boys;
+    $$('#zoneModeSeg button').forEach(b => b.classList.toggle('active', b.dataset.id === (free ? 'free' : 'auto')));
+    $('#zonesSub').textContent = free ? `${boys.filter(b => b.paint).length} de ${boys.length} zonas pintadas` : `${c.radiusKm} km dividido em ${boys.length} raio${boys.length === 1 ? '' : 's'}`;
+    $('#radiusEditor').hidden = !this.radiusEdit; $('#radiusEditBtn').textContent = this.radiusEdit ? 'Pronto' : 'Editar';
+    if ($('#zonesBody').contains(document.activeElement)) return;   // não atrapalha quem está digitando
+    const count = b => b.status === 'store' ? b.bag.length + b.next.length : b.waiting.length;
+    const km2 = z => z ? (turf.area(z) / 1e6).toFixed(1).replace('.', ',') + ' km²' : 'sem área';
+    let html;
+    if (!free) {
+      const N = c.sectorOrder.length;
+      const cards = c.sectorOrder.map((name, i) => {
+        const b = boys.find(x => x.name === name); if (!b) return '';
+        const key = String(i);
+        return `<div class="zcard" style="--c:${b.color}">
+          <input class="zname" data-sname="${key}" value="${esc(c.sectorNames[key] || '')}" placeholder="${esc(sectorDefaultName(i, N, c.sectorRotate))}" maxlength="28" title="Clique para renomear">
+          <div class="flex items-center justify-between gap-2 mt-2.5">
+            <div class="flex items-center gap-2 min-w-0"><span class="av !w-7 !h-7 !text-[10px]" style="--c:${b.color}">${initials(b.name)}</span>
+              <select class="zsel" data-change="sector-boy" data-i="${i}">${c.sectorOrder.map(n => `<option ${n === name ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select></div>
+            <span class="text-[11.5px] muted whitespace-nowrap">${count(b)} pedido${count(b) === 1 ? '' : 's'} · ${km2(b.zone)}</span>
+          </div>
+        </div>`;
+      }).join('');
+      html = `<div class="glabel">Divisão automática</div>
+        <div class="group"><div class="py-3"><div class="flex items-center justify-between"><span>Girar divisão</span><span class="num font-semibold">${c.sectorRotate}°</span></div>
+          <input type="range" min="0" max="${Math.round(360 / Math.max(1, N)) - 1}" step="1" value="${c.sectorRotate}" data-rotate class="!w-full mt-2">
+          <div class="text-[11.5px] muted">Ajuste para as divisas caírem em avenidas ou bairros que fazem sentido.</div></div></div>
+        <div class="glabel">${N} raio${N === 1 ? '' : 's'} · escolha o motoboy de cada um</div>${cards}
+        <div class="text-[11.5px] faint mx-[18px] mt-2">Os raios acompanham o número de motoboys: entrou ou saiu alguém, a área é redividida automaticamente.</div>`;
+    } else {
+      html = `<div class="glabel">Zonas pintadas à mão</div>` + boys.map(b => `<div class="zcard" style="--c:${b.color}">
+          <input class="zname" data-zname="${b.id}" value="${esc(b.zoneName || '')}" placeholder="Zona de ${esc(first(b.name))}" maxlength="28" title="Clique para renomear">
+          <div class="flex items-center justify-between gap-2 mt-2.5">
+            <div class="flex items-center gap-2 min-w-0"><span class="av !w-7 !h-7 !text-[10px]" style="--c:${b.color}">${initials(b.name)}</span><span class="truncate font-medium">${esc(b.name)}</span></div>
+            <div class="flex items-center gap-2"><span class="text-[11.5px] muted whitespace-nowrap">${km2(b.paint)}</span>
+              <button class="btn btn-soft btn-sm ${this.app.painter?.boyId === b.id ? 'on' : ''}" style="--c:${b.color}" data-a="paint" data-id="${b.id}">${ICON.pencil} Pintar</button></div>
+          </div></div>`).join('') +
+        `<div class="mx-[18px] mt-3"><button class="btn btn-soft btn-sm w-full" data-a="free-from-auto">Recomeçar a partir da divisão automática</button></div>
+         <div class="text-[11.5px] faint mx-[18px] mt-2">Clique em Pintar e contorne a área no mapa. Pintar por cima da zona de outro motoboy passa a área para quem está pintando.</div>`;
+    }
+    $('#zonesBody').innerHTML = html;
+  }
+
+  renderSettings() {
+    const c = this.app.store.config;
+    if (document.activeElement !== $('#cfgRadius')) $('#cfgRadius').value = c.radiusKm;
+    $('#radiusVal').textContent = `${c.radiusKm} km`; $('#capVal').textContent = c.capacity; $('#slaVal').textContent = `${c.slaMin}′`;
+    $('#cfgAuto').checked = c.autoDispatch;
+  }
+
+  tick() {
+    const { store, clock } = this.app, sla = store.config.slaMin * 60000;
+    $$('[data-since]').forEach(el => { const d = clock.now - el.dataset.since; el.textContent = mmss(d); el.style.color = d > sla ? '#e11d48' : d > sla * .7 ? '#d97706' : ''; });
+    $$('[data-prep]').forEach(el => { const o = store.order(el.dataset.prep); if (o) el.style.width = Math.min(100, (clock.now - o.createdAt) / o.prepMs * 100) + '%'; });
+  }
+
+  status() {
+    const { router, map } = this.app;
+    const r = router.online === false ? ['#94a3b8', 'linha reta (offline)'] : router.online ? ['#10b981', 'pelas ruas (OSRM)'] : ['#f59e0b', 'conectando…'];
+    $('#stRouter').innerHTML = `<span class="flex items-center gap-1.5"><span class="dot" style="--c:${r[0]}"></span>${r[1]}</span>`;
+    $('#stMap').textContent = map?.baseName || '…';
+  }
+
+  focusOrder(id, fly) {
+    const o = this.app.store.order(id); if (!o) return;
+    if (fly) { this.app.map.fit([[o.lat, o.lng], [STORE.lat, STORE.lng]]); setTimeout(() => this.app.map.pins.get(id)?.openTooltip(), 650); }
+    else {
+      const tab = o.status === 'route' ? 'route' : 'queue'; if (this.left !== 'orders') this.openPanel('orders', true);
+      if (tab !== this.otab) $(`#orderTabs [data-id="${tab}"]`).click();
+      const el = document.querySelector(`#listOrders [data-k="${id}"]`); el?.scrollIntoView({ behavior: 'smooth', block: 'center' }); el?.animate([{ background: 'var(--hover)' }, { background: 'transparent' }], { duration: 1200 });
+    }
+  }
+  focusBoy(id, fly) {
+    const b = this.app.store.boy(id); if (!b) return;
+    if (fly) {
+      if (b.route) this.app.map.fit(b.route.wps.map(p => [p.lat, p.lng]));
+      else if (b.zone) { const [x1, y1, x2, y2] = turf.bbox(b.zone); this.app.map.fit([[y1, x1], [y2, x2]]); }
+      return;
+    }
+    if (!this.right) this.openPanel('boys', true);
+    const el = document.querySelector(`#listBoys [data-k="${id}"]`); el?.scrollIntoView({ behavior: 'smooth', block: 'center' }); el?.animate([{ boxShadow: `inset 0 0 0 2px ${b.color}` }, { boxShadow: 'inset 0 0 0 0 transparent' }], { duration: 1200 });
+  }
+
+  toast(html, shareBoyId) {
+    const el = document.createElement('div');
+    el.className = 'toast glass flex items-center gap-2 rounded-full pl-4 pr-2 h-10 text-[12.5px] whitespace-nowrap';
+    el.innerHTML = html + (shareBoyId ? `<button class="btn btn-accent btn-sm !h-7 ml-1" data-a="share" data-id="${shareBoyId}">${ICON.phone} Enviar rota</button>` : '<span class="w-2"></span>');
+    $('#toasts').appendChild(el);
+    while ($('#toasts').children.length > 3) $('#toasts').firstChild.remove();
+    setTimeout(() => { el.style.transition = 'opacity .4s'; el.style.opacity = 0; setTimeout(() => el.remove(), 400); }, shareBoyId ? 8000 : 3000);
+  }
+}
+
+/* =============================================================================
+ * App
+ * ===========================================================================*/
+class App {
+  constructor() {
+    this.clock = { now: Date.now(), speed: 1, last: performance.now() };
+    this.store = new DataStore();
+    const saved = this.store.load();
+    if (saved?.config) {
+      Object.assign(this.store.config, saved.config);
+      if (!saved.config.flowV2) { this.store.config.autoDispatch = false; this.store.config.flowV2 = true; }   // novo fluxo: montar e confirmar
+    }
+    if (this.store.config.store) Object.assign(STORE, this.store.config.store);
+    this.history = new History();
+    if (saved?.ledger?.date === today()) this.store.ledger = saved.ledger;
+    this.saved = saved;
+    this.router = new RoadRouter(() => this.ui?.status());
+    this.zones = new ZoneEngine(this);
+    this.dispatcher = new Dispatcher(this);
+    this.ui = new UI(this);
+    this.map = new MapView(this);
+    this.painter = new Painter(this);
+    this.modal = new Modal(this);
+    this.planner = new Planner(this);
+    this.planner.bind();
+  }
+  /** Define o local fixo da loja */
+  setStore(lat, lng, name) {
+    Object.assign(STORE, { lat, lng }, name ? { name } : {});
+    this.store.config.store = { lat: STORE.lat, lng: STORE.lng, name: STORE.name };
+    RouteOptimizer.memo.clear(); this.store.save(); this.map.moveStore(); this.store.changed();
+  }
+  newOrder(o = {}) {
+    // Simulação realista: só gera pedidos DENTRO do raio de atendimento da loja
+    const R = this.store.config.radiusKm;
+    let a = o.addr;
+    if (!a || Geo.dist(STORE, a) > R) {
+      const near = ADDRESSES.filter(x => Geo.dist(STORE, x) <= R * 0.95);
+      if (near.length >= 4 && Math.random() < .6) a = pick(near);
+      else {
+        // ponto aleatório uniforme dentro do círculo, nomeado pelo endereço conhecido mais próximo
+        const p = Geo.dest(STORE, rand(0, 360), R * 0.92 * Math.sqrt(Math.random()));
+        const ref = ADDRESSES.reduce((m, x) => Geo.dist(p, x) < Geo.dist(p, m) ? x : m, ADDRESSES[0]);
+        const ok = Geo.dist(p, ref) < 1.2;
+        a = { lat: p.lat, lng: p.lng, street: ok ? ref.street.replace(/\d+$/, String(randInt(100, 4999))) : `Rua ${pick(['das Palmeiras', 'Ipiranga', 'Santos Dumont', 'Tamandaré', 'Pioneiro', 'Néo Alves', 'Joubert de Carvalho', 'Piratininga'])}, ${randInt(100, 2999)}`, bairro: ok ? ref.bairro : 'Próximo à loja' };
+      }
+    }
+    return this.store.insertOrder({
+      customer: pick(CUSTOMERS), street: a.street, bairro: a.bairro,
+      lat: a.lat + rand(-.001, .001), lng: a.lng + rand(-.001, .001), value: +rand(29, 149).toFixed(2),
+      createdAt: this.clock.now - (o.age || 0) * 60000, prepMs: (o.prep ?? rand(5, 12)) * 60000, status: 'ready', readyAt: this.clock.now   // todo pedido chega pronto para entrega
+    });
+  }
+  setAuto(on) { clearTimeout(this.autoT); const loop = () => { this.autoT = setTimeout(() => { this.newOrder(); loop(); }, rand(3000, 5000)); }; if (on) loop(); }
+  addBoy(d) {
+    const used = new Set(this.store.boys.map(b => b.color));
+    return this.store.insertBoy({ name: d.name, moto: d.moto || '', phone: d.phone || '', color: d.color || COLORS.find(c => !used.has(c)) || pick(COLORS), paint: d.paint || d.zone || null, zoneName: d.zoneName || '' });
+  }
+  sync() {
+    let guard = 0;
+    while (this.store.dirty && guard++ < 4) { this.store.dirty = false; this.zones.compute(); this.dispatcher.check(); }
+    this.store.prune(); this.ui.render(); this.map.render(); this.sig = this.signature();
+  }
+  signature() { return this.store.boys.map(b => b.id + b.status + b.ready).join(); }
+  loop = () => {
+    const t = performance.now(), dt = Math.min(1000, t - this.clock.last) * this.clock.speed;
+    this.clock.last = t; this.clock.now += dt;
+    // Cozinha (no sistema real vem do status do pedido no iFood)
+    this.store.orders.forEach(o => { if (o.status === 'preparing' && this.clock.now - o.createdAt >= o.prepMs) { o.status = 'ready'; this.store.changed(); } });
+    if (this.store.dirty) this.sync();
+    else if (t - (this.lastCheck || 0) > 1000) { this.lastCheck = t; this.dispatcher.check(); if (this.store.dirty || this.signature() !== this.sig) this.sync(); }
+    if (t - (this.lastTick || 0) > 250) { this.lastTick = t; this.ui.tick(); }
+    requestAnimationFrame(this.loop);
+  };
+  start() {
+    if (this.saved?.boys?.length) this.saved.boys.forEach(b => this.addBoy(b));
+    else DEFAULT_BOYS.forEach(([name, moto], i) => this.addBoy({ name, moto, color: COLORS[i] }));
+    const at = s => ADDRESSES.find(a => a.street.includes(s));
+    [['Morangueira, 4300', 4.2, 1], ['Colombo, 5790', 2.6, 0, 6.5], ['Brasil, 7300', 3.8, 1], ['Lucílio', 1.3, 0, 8], ['Cerro Azul', 3.1, 1], ['Guedner', 1.9, 0, 7], ['Gastão Vidigal', 2.3, 0, 5.5]]
+      .forEach(([s, age, ready, prep]) => this.newOrder({ addr: at(s), age, ready, prep: ready ? 3 : prep }));
+    this.sync(); this.map.center();
+    requestAnimationFrame(this.loop);
+  }
+}
+
+window.addEventListener('DOMContentLoaded', () => { window.app = new App(); window.app.start(); });
+</script>
+<!-- Sincronização: Supabase é a fonte única (todos os aparelhos veem as mesmas rotas) -->
+<script>
+// Servidor ZonalRoute (Supabase). A chave anon é pública por design; os dados são protegidos por RLS.
+window.ZR_CONFIG = {
+  site: "https://leozimgit3164.github.io/rotalanches-entrega",   // Página Ponte publicada (link com GPS do motoboy)
+  url: "https://vysxwcvzxdngurftetlm.supabase.co",
+  anon: "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InZ5c3h3Y3Z6eGRuZ3VyZnRldGxtIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTU4MDAyNjEsImV4cCI6MjExMTM3NjI2MX0.Bt-T1C9F5htowuIAY0KmUrraC6N9WDAtcXSEue7QdfM"
+};
+</script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script>
+/* =============================================================================
+ * ZonalRoute Sync — o Supabase é a fonte única. Todo aparelho logado na loja
+ * (PC, tablet, celular) vê os MESMOS pedidos, motoboys, rotas, histórico e ajustes,
+ * atualizados ao vivo (Realtime). Os IDs locais = IDs do banco (uuid), então zonas,
+ * kanban e rotas batem entre aparelhos.
+ * ========================================================================== */
+(() => {
+  const CFG = window.ZR_CONFIG || {};
+  if (!CFG.url || !CFG.anon || !window.supabase) return;
+  const sb = window.supabase.createClient(CFG.url, CFG.anon, { auth: { persistSession: true } });
+  const SITE = CFG.site || (location.protocol === 'https:' ? location.origin : '');   // Página Ponte só em site publicado
+  const $ = s => document.querySelector(s);
+  const H = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const uuid = () => crypto.randomUUID ? crypto.randomUUID() : 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, c => { const r = Math.random() * 16 | 0; return (c === 'x' ? r : (r & 3 | 8)).toString(16); });
+  const J = o => JSON.stringify(o);
+  const SHARED = c => { const { theme, ...rest } = c; return rest; };   // tema é por aparelho
+
+  class Sync {
+    constructor(app) {
+      this.app = app; this.markers = new Map(); this.applying = 0; this.pushed = {};
+      this.mountUI(); this.hook();
+      sb.auth.getSession().then(({ data }) => data.session ? this.start() : this.askLogin());
+      setInterval(() => this.renderBox(), 15000);
+    }
+    quiet(fn) { this.applying++; try { return fn(); } finally { this.applying--; } }
+
+    /* ============================ LOGIN ============================ */
+    askLogin(msg = '') {
+      this.app.modal.show(`
+        <div class="brand-hero"><svg width="92" height="103" style="filter:drop-shadow(0 10px 18px rgba(0,0,0,.45))"><use href="#rl-full"/></svg>
+          <div class="script">Central de Entregas</div>
+          <div class="text-[12px] opacity-80 mt-1.5">O mesmo login em todos os aparelhos: PC, tablet e celular veem as mesmas rotas.</div></div>
+        <input id="cEmail" class="inp mb-2" type="email" placeholder="email" autocomplete="username">
+        <input id="cPass" class="inp mb-3" type="password" placeholder="senha (mín. 6)" autocomplete="current-password">
+        <div class="grid grid-cols-2 gap-2"><button class="btn btn-red" id="cIn">Entrar</button><button class="btn btn-soft" id="cUp">Criar conta</button></div>
+        <div id="cMsg" class="text-[12.5px] mt-3 text-center" style="color:var(--warn)">${H(msg)}</div>
+        <div class="text-[11.5px] muted mt-3 text-center">Sem entrar, o painel abre em modo demonstração.</div>`);
+      const go = async signup => {
+        const email = $('#cEmail').value.trim(), password = $('#cPass').value, m = $('#cMsg'); m.textContent = '…';
+        const r = signup ? await sb.auth.signUp({ email, password }) : await sb.auth.signInWithPassword({ email, password });
+        if (r.error) { m.textContent = /Invalid login/.test(r.error.message) ? 'Email ou senha incorretos.' : r.error.message; return; }
+        if (signup && !r.data.session) { m.textContent = 'Conta criada! Confirme pelo link no seu email e clique em Entrar.'; return; }
+        this.app.modal.close(); this.start();
+      };
+      $('#cIn').onclick = () => go(false); $('#cUp').onclick = () => go(true);
+      $('#cPass').onkeydown = e => { if (e.key === 'Enter') go(false); };
+    }
+
+    /* ============================ UI em Ajustes ============================ */
+    mountUI() {
+      const host = document.querySelector('[data-view="settings"] .scroll');
+      const d = document.createElement('div');
+      d.innerHTML = `<div class="glabel">Loja e impressora</div><div class="group" id="cloudBox"></div>`;
+      host.prepend(d);
+      $('#cloudBox').addEventListener('click', e => {
+        const a = e.target.closest('[data-c]')?.dataset.c;
+        if (a === 'login') this.askLogin();
+        if (a === 'logout') sb.auth.signOut().then(() => { localStorage.removeItem('zonalroute.v5'); localStorage.removeItem('zonalroute.v5.hist'); location.reload(); });
+        if (a === 'copy') navigator.clipboard.writeText(this.pairCode()).then(() => this.app.ui.toast('Código copiado — cole no leitor (opção 1)'), () => prompt('Código do leitor:', this.pairCode()));
+      });
+      this.renderBox();
+    }
+    renderBox() {
+      const el = $('#cloudBox'); if (!el) return;
+      if (!this.store) { el.innerHTML = `<div class="row"><span class="muted">Modo demonstração</span><button class="btn btn-accent btn-sm" data-c="login">Entrar</button></div>`; return; }
+      const s = this.store, seen = s.agent_seen_at ? (Date.now() - Date.parse(s.agent_seen_at)) / 1000 : Infinity;
+      const on = seen < 90, ago = seen === Infinity ? 'nunca conectou' : seen < 3600 ? `visto há ${Math.round(seen / 60)} min` : `visto ${new Date(s.agent_seen_at).toLocaleString('pt-BR')}`;
+      el.innerHTML = `
+        <div class="row"><div><div>${H(s.name)}</div><div class="text-[11.5px] muted">${H(this.email || '')}</div></div>
+          <span class="text-[12px]" style="color:${this.live ? 'var(--ok)' : 'var(--warn)'}">● ${this.live ? 'sincronizado' : 'reconectando…'}</span></div>
+        <div class="row"><div><div>Leitor da impressora</div><div class="text-[11.5px] muted">${on ? H(s.agent_printer || 'online') : ago}</div></div>
+          <span class="text-[12px]" style="color:${on ? 'var(--ok)' : 'var(--mut,#94a3b8)'}">${on ? '● online' : '○ offline'}</span></div>
+        <div class="row !block"><div class="text-[11.5px] muted mb-2">No PC do caixa: abra o <b>ZonalRouteAgente.exe</b> → opção <b>[1]</b> e cole este código → opção <b>[2]</b> e escolha a impressora da cozinha.</div>
+          <button class="btn btn-accent btn-sm w-full" data-c="copy">Copiar código do leitor</button></div>
+        <div class="row"><button class="text-[12.5px]" style="color:#e11d48" data-c="logout">Sair da conta</button></div>`;
+    }
+    pairCode() { return btoa(unescape(encodeURIComponent(J({ url: `${CFG.url}/functions/v1/ingest`, token: this.store.agent_token, store: this.store.name })))); }
+
+    /* ============================ CARGA INICIAL ============================ */
+    async start() {
+      const app = this.app, st = app.store;
+      const { data: u } = await sb.auth.getUser(); this.email = u.user?.email;
+      const { data: s, error } = await sb.rpc('my_store', { p_name: STORE.name !== 'Minha lanchonete' ? STORE.name : 'Minha loja' });
+      if (error) return this.askLogin('Erro ao abrir a loja: ' + error.message);
+      this.store = s;
+      app.setAuto(false); const sim = $('#cfgSim'); if (sim) { sim.checked = false; sim.closest('.row')?.classList.add('hidden'); }
+
+      const day0 = new Date(); day0.setHours(0, 0, 0, 0);
+      const [cs, os, bs] = await Promise.all([
+        sb.from('couriers').select('*').eq('store_id', s.id).neq('status', 'OFFLINE').order('updated_at'),
+        sb.from('orders').select('*').eq('store_id', s.id).in('status', ['READY', 'ASSIGNED', 'IN_TRANSIT']).order('created_at'),
+        sb.from('dispatch_batches').select('*').eq('store_id', s.id).gte('created_at', new Date(Date.now() - 30 * 864e5).toISOString()).order('created_at'),
+      ]);
+      const firstTime = !Object.keys(s.panel_config || {}).length && !(cs.data || []).length;
+      this.booting = true;
+      if (firstTime) {   // os motoboys do painel ganham id de banco (uuid) antes de subir
+        const map = {};
+        st.boys.forEach(b => { if (!/^[0-9a-f-]{36}$/.test(b.id)) { map[b.id] = uuid(); b.id = map[b.id]; } });
+        st.config.sectorOrder = (st.config.sectorOrder || []).map(id => map[id] || id);
+      }
+
+      this.quiet(() => {
+        // ajustes compartilhados (zonas, raio, valores, nomes dos setores…)
+        if (!firstTime) { Object.assign(st.config, SHARED(s.panel_config || {})); if (s.panel_config?.store) Object.assign(STORE, s.panel_config.store); }
+        else { st.config.store = st.config.store || { lat: s.lat, lng: s.lng, name: s.name }; }
+        app.map.moveStore?.();
+
+        // motoboys: banco manda (primeira vez: sobe os do painel)
+        if (!firstTime) { st.boys = []; (cs.data || []).forEach(c => this.boyFromRow(c)); }
+
+        // pedidos ativos
+        st.orders = st.orders.filter(o => o.status === 'delivered' && o.fromCloud);
+        (os.data || []).forEach(r => this.orderFromRow(r));
+
+        // histórico = lotes do servidor (+ o que já era só local antes de conectar)
+        const local = app.history.items.filter(h => !h.batchId && !h.cloud);
+        const done = (bs.data || []).filter(b => b.status === 'RETURNED' || b.status === 'CANCELED');
+        app.history.items = [...local, ...done.map(b => this.histFromBatch(b))].sort((a, b) => a.leftAt - b.leftAt);
+        app.history.save();
+
+        // rotas em andamento
+        (bs.data || []).filter(b => ['CREATED', 'SENT', 'STARTED'].includes(b.status)).forEach(b => this.applyBatch(b, true));
+
+        // valores do dia (todos os aparelhos iguais): recalcula do servidor
+        st.ledger = { date: today(), boys: {} };
+        (bs.data || []).filter(b => Date.parse(b.created_at) >= day0).forEach(b => {
+          const nm = st.boys.find(x => x.id === b.courier_id)?.name; if (!nm) return;
+          const l = st.led(nm); l.trips++; if (b.status === 'RETURNED') { l.deliveries += (b.stops || []).length; l.km += +b.km || 0; }
+        });
+        Object.entries(st.config.adjust || {}).forEach(([nm, v]) => { if (st.config.adjustDate === today()) st.led(nm).adjust = +v || 0; });
+        st.changed();
+      });
+      if (firstTime) { for (const b of st.boys) await this.pushBoy(b, true); await this.pushConfig(true); }
+      this.booting = false;
+      this.subscribe(); this.renderBox(); app.ui.renderSettings?.();
+      app.ui.toast(`<svg width="16" height="18"><use href="#rl-mark"/></svg> Conectado a <b>${H(s.name)}</b> — todos os aparelhos sincronizados`);
+    }
+
+    /* ============================ CONVERSÕES ============================ */
+    boyFromRow(c) {
+      const st = this.app.store, m = c.meta || {};
+      let b = st.boy(c.id);
+      if (!b) b = this.quiet(() => { const nb = this.app.addBoy({ name: c.name, moto: m.moto || '', phone: c.phone === '0' ? '' : c.phone, color: c.color, paint: m.paint || null, zoneName: m.zoneName || '' }); nb.id = c.id; nb.cloudId = c.id; return nb; });
+      else Object.assign(b, { name: c.name, phone: c.phone === '0' ? '' : c.phone, color: c.color, moto: m.moto || '', paint: m.paint || null, zoneName: m.zoneName || '' });
+      this.pushed['b' + c.id] = J(this.boyRow(b));
+      if (c.lat != null && b.status === 'route') this.gps(b, c);
+      st.changed(); return b;
+    }
+    boyRow(b) { return { name: b.name, phone: (b.phone || '').replace(/\D/g, '') || '0', color: b.color, meta: { moto: b.moto || '', paint: b.paint || null, zoneName: b.zoneName || '' } }; }
+
+    orderFromRow(r) {
+      const st = this.app.store;
+      if (st.order(r.id)) return st.order(r.id);
+      if (r.lat == null) { if (!this.booting) this.app.ui.toast(`⚠️ Pedido ${H(r.external_id || '')} sem endereço reconhecido: <b>${H(r.address_raw || '—')}</b>`); return null; }
+      const parts = String(r.address_norm || r.address_raw || '').split(',').map(x => x.trim());
+      const street = parts[1] && /^\d/.test(parts[1]) ? `${parts[0]}, ${parts[1]}` : parts[0];
+      const bairro = (parts.slice(parts[1] && /^\d/.test(parts[1]) ? 2 : 1).join(', ').replace(/,?\s*Maring[aá].*$/i, '').trim()) || (r.platform === 'ifood' ? 'iFood' : '');
+      return this.quiet(() => {
+        const o = st.insertOrder({ customer: r.customer || 'Cliente', street, bairro, lat: r.lat, lng: r.lng, value: +r.total || 0,
+          createdAt: Date.parse(r.created_at), prepMs: 0, status: 'ready', readyAt: Date.parse(r.ready_at || r.created_at),
+          phone: r.phone, payment: r.payment, platform: r.platform, fromCloud: true });
+        o.id = r.id; o.cloudId = r.id;
+        o.code = r.external_id ? (/^[A-Z]{2}-/.test(r.external_id) ? r.external_id : `${r.platform === 'ifood' ? 'IF' : (r.platform || 'PD').slice(0, 2).toUpperCase()}-${r.external_id}`) : o.code;
+        return o;
+      });
+    }
+
+    histFromBatch(b) {
+      const boy = this.app.store.boy(b.courier_id), home = { lat: STORE.lat, lng: STORE.lng };
+      const stops = (b.stops || []).map(s => ({ customer: s.label, street: s.address, bairro: '', lat: s.lat, lng: s.lng, value: s.total, code: s.external_id }));
+      return { id: 'h' + b.id, batchId: b.id, cloud: true, boy: boy?.name || b.courier_name || 'Motoboy', color: boy?.color || '#64748b', region: boy?.region || '',
+        by: b.created_by || 'montagem', leftAt: Date.parse(b.sent_at || b.created_at), backAt: b.returned_at ? Date.parse(b.returned_at) : null,
+        km: +b.km || 0, estMin: +b.minutes || 0, wps: [home, ...stops.map(s => ({ lat: s.lat, lng: s.lng })), home], stops };
+    }
+
+    /** Lote do servidor → rota no painel (vale para rotas confirmadas em OUTRO aparelho e para a carga inicial) */
+    applyBatch(bt, boot) {
+      const app = this.app, st = app.store, b = st.boy(bt.courier_id); if (!b) return;
+      const ids = (bt.stops || []).map(s => s.order_id).filter(Boolean);
+      if (b.route?.batchId === bt.id) return;
+      if (b.status === 'route' && b.route && J([...b.route.ids].sort()) === J([...ids].sort())) { this.tagRoute(b, bt); return; }   // fui eu que confirmei
+      const seq = ids.map(id => st.order(id)).filter(o => o && o.status !== 'delivered');
+      if (!seq.length) return;
+      this.quiet(() => app.dispatcher.dispatchOrders(b, seq, bt.created_by || 'montagem'));
+      const t = Date.parse(bt.sent_at || bt.created_at);
+      b.route.leftAt = t; seq.forEach(o => o.leftAt = t);
+      this.tagRoute(b, bt); app.history.update(b.route.histId, { leftAt: t });
+      if (!boot) app.ui.toast(`<span class="dot" style="--c:${b.color}"></span>Rota de ${H(b.name.split(' ')[0])} confirmada em outro aparelho`);
+      st.changed();
+    }
+    tagRoute(b, bt) {
+      b.route.batchId = bt.id; b.route.token = bt.token; b.route.link = SITE ? `${SITE}/r/?t=${bt.token}` : null;
+      const h = this.app.history.get(b.route.histId); if (h) { h.batchId = bt.id; h.cloud = true; this.app.history.save(); }
+    }
+
+    /* ============================ REALTIME ============================ */
+    subscribe() {
+      const f = `store_id=eq.${this.store.id}`, on = (ev, t, fn, filter = f) => this.ch.on('postgres_changes', { event: ev, schema: 'public', table: t, filter }, fn);
+      this.ch = sb.channel('loja-' + this.store.id);
+      on('INSERT', 'orders', p => { if (p.new.status === 'READY' && this.orderFromRow(p.new) && p.new.raw_text) this.app.ui.toast(`🧾 Comanda impressa <b>${H(p.new.external_id || '')}</b> · ${H(p.new.customer || '')}`); });
+      on('UPDATE', 'orders', p => {
+        const st = this.app.store, o = st.order(p.new.id);
+        if (p.new.status === 'READY' && !o) this.orderFromRow(p.new);
+        if (p.new.status === 'CANCELED' && o && o.status === 'ready') { st.orders = st.orders.filter(x => x !== o); st.changed(); }
+      });
+      on('DELETE', 'orders', p => { const st = this.app.store; st.orders = st.orders.filter(x => x.id !== p.old.id || x.status !== 'ready'); st.changed(); });
+      on('*', 'couriers', p => this.onCourier(p));
+      on('INSERT', 'dispatch_batches', p => this.applyBatch(p.new));
+      on('UPDATE', 'dispatch_batches', p => this.onBatchUpdate(p.new, p.old));
+      on('UPDATE', 'stores', p => this.onStore(p.new), `id=eq.${this.store.id}`);
+      this.ch.subscribe(st => { const was = this.live; this.live = st === 'SUBSCRIBED'; this.renderBox(); if (was === false && this.live) this.resync(); });
+    }
+    async resync() {   // voltou a conexão: confere pedidos novos que chegaram enquanto estava offline
+      const { data } = await sb.from('orders').select('*').eq('store_id', this.store.id).eq('status', 'READY');
+      (data || []).forEach(r => this.orderFromRow(r));
+    }
+
+    onStore(s) {
+      const st = this.app.store, pc = s.panel_config || {};
+      this.store = { ...this.store, ...s };
+      if (J(pc) !== this.pushed.config) {
+        this.pushed.config = J(pc);
+        this.quiet(() => {
+          Object.assign(st.config, SHARED(pc));
+          if (pc.store && (pc.store.lat !== STORE.lat || pc.store.lng !== STORE.lng || pc.store.name !== STORE.name)) { Object.assign(STORE, pc.store); RouteOptimizer.memo?.clear?.(); this.app.map.moveStore?.(); }
+          if (pc.adjustDate === today()) Object.entries(pc.adjust || {}).forEach(([nm, v]) => st.led(nm).adjust = +v || 0);
+          st.save();
+        });
+        st.changed(); this.app.ui.renderSettings?.();
+      }
+      this.renderBox();
+    }
+
+    onCourier(p) {
+      const st = this.app.store, c = p.new, old = p.old || {};
+      if (p.eventType === 'DELETE' || c.status === 'OFFLINE') { const id = c?.id || old.id; if (st.boy(id) && st.boy(id).status !== 'route') { this.quiet(() => st.removeBoy(id)); } return; }
+      const b = st.boy(c.id);
+      if (!b || J(this.boyRow(b)) !== J({ name: c.name, phone: c.phone, color: c.color, meta: c.meta })) this.boyFromRow(c);
+      const bb = st.boy(c.id); if (!bb) return;
+      if (c.lat != null && (c.lat !== old.lat || c.lng !== old.lng)) this.gps(bb, c);
+      if (c.status === 'EM_ROTA' && old.status && old.status !== 'EM_ROTA') this.app.ui.toast(`<span class="dot" style="--c:${bb.color}"></span>${H(bb.name.split(' ')[0])} abriu a rota e saiu 🛵`);
+    }
+
+    onBatchUpdate(bt, old) {
+      const app = this.app, st = app.store;
+      if (bt.status === 'RETURNED' && old?.status !== 'RETURNED') {
+        const b = st.boys.find(x => x.route?.batchId === bt.id) || st.boy(bt.courier_id);
+        if (b?.route && (b.route.batchId === bt.id || !b.route.batchId)) {
+          this.quiet(() => app.dispatcher.back(b)); this.clearGps(b);
+          app.ui.toast(`<span class="dot" style="--c:${b.color}"></span>Rota de ${H(b.name.split(' ')[0])} concluída`);
+        }
+        const h = app.history.items.find(x => x.batchId === bt.id);
+        if (h) app.history.update(h.id, { backAt: Date.parse(bt.returned_at || new Date().toISOString()) });
+        else { app.history.items.push(this.histFromBatch(bt)); app.history.save(); }
+        if (app.ui.left === 'history') app.ui.renderHistory(true);
+      }
+    }
+
+    /* ============================ ESCRITA (ações deste aparelho) ============================ */
+    async pushBoy(b, force) {
+      const row = this.boyRow(b), key = 'b' + b.id;
+      if (!force && this.pushed[key] === J(row)) return;
+      this.pushed[key] = J(row);
+      const { error } = await sb.from('couriers').upsert({ id: b.id, store_id: this.store.id, ...row, status: b.status === 'route' ? 'EM_ROTA' : 'DISPONIVEL_NA_LOJA' }, { onConflict: 'id' });
+      if (error) { delete this.pushed[key]; console.warn('courier', error.message); }
+    }
+    async pushConfig(force) {
+      const st = this.app.store, pc = SHARED(st.config);
+      pc.adjust = Object.fromEntries(Object.entries(st.ledger.boys).map(([n, l]) => [n, l.adjust || 0])); pc.adjustDate = st.ledger.date;
+      pc.store = { lat: STORE.lat, lng: STORE.lng, name: STORE.name };
+      if (!force && this.pushed.config === J(pc)) return;
+      this.pushed.config = J(pc);
+      await sb.from('stores').update({ panel_config: pc, lat: STORE.lat, lng: STORE.lng, name: STORE.name || this.store.name, radius_km: st.config.radiusKm, max_bag: st.config.capacity, max_sla_min: st.config.slaMin }).eq('id', this.store.id);
+    }
+    async pushOrder(o) {
+      const { error } = await sb.from('orders').insert({ id: o.id, store_id: this.store.id, external_id: o.code, platform: 'proprio', customer: o.customer,
+        address_raw: `${o.street}${o.bairro ? ', ' + o.bairro : ''}`, address_norm: `${o.street}${o.bairro ? ', ' + o.bairro : ''}`, lat: o.lat, lng: o.lng,
+        total: o.value, phone: o.phone || null, status: 'READY', geo_source: 'manual' });
+      if (error) this.app.ui.toast('Pedido não salvo no servidor: ' + H(error.message));
+    }
+
+    async dispatch(b, seq, by) {
+      const route = b.route; if (!route) return;
+      await this.pushBoy(b);
+      const stops = seq.map((o, i) => ({ order_id: o.id, seq: i + 1, lat: o.lat, lng: o.lng, label: o.customer, external_id: o.code,
+        address: `${o.street}${o.bairro ? ', ' + o.bairro : ''}`, phone: o.phone || null, payment: o.payment || null, total: o.value || null }));
+      const ll = p => `${p.lat.toFixed(6)},${p.lng.toFixed(6)}`, home = { lat: STORE.lat, lng: STORE.lng }, pts = [...stops, home], maps = [];
+      for (let i = 0, from = home; i < pts.length; i += 10) {
+        const leg = pts.slice(i, i + 10), dest = leg.at(-1), way = leg.slice(0, -1).map(ll).join('|');
+        maps.push(`https://www.google.com/maps/dir/?api=1&origin=${ll(from)}&destination=${ll(dest)}${way ? `&waypoints=${way}` : ''}&travelmode=two-wheeler`); from = dest;
+      }
+      const { data, error } = await sb.rpc('panel_dispatch', { p_courier: b.id, p_orders: seq.map(o => o.id), p_stops: stops, p_maps: maps,
+        p_km: +(route.m?.km || 0).toFixed(2), p_min: Math.round(route.m?.backMin || 0) });
+      if (error) return this.app.ui.toast('⚠️ Rota não registrada no servidor: ' + H(error.message));
+      if (b.route === route) this.tagRoute(b, { id: data.batch_id, token: data.token });
+      sb.from('dispatch_batches').update({ created_by: by }).eq('id', data.batch_id).then(() => { });
+      if (route.link) this.app.ui.toast(`<span class="dot" style="--c:${b.color}"></span>Link com GPS da rota de ${H(b.name.split(' ')[0])} pronto`, b.id);
+    }
+
+    /* ============================ GANCHOS ============================ */
+    hook() {
+      const app = this.app, self = this, D = app.dispatcher, M = app.modal, S = app.store;
+      const live = () => self.store && !self.applying;
+
+      const dispatchOrders = D.dispatchOrders.bind(D);
+      D.dispatchOrders = (b, seq, by) => { dispatchOrders(b, seq, by); if (live()) self.dispatch(b, seq, by); };
+
+      const back = D.back.bind(D);
+      D.back = b => {
+        const bid = b?.route?.batchId; back(b);
+        if (!live() || !b) return;
+        self.clearGps(b);
+        if (bid) sb.rpc('panel_finish', { p_batch: bid });
+        else sb.from('couriers').update({ status: 'DISPONIVEL_NA_LOJA' }).eq('id', b.id);
+      };
+
+      const insertOrder = S.insertOrder.bind(S);
+      S.insertOrder = o => { const r = insertOrder(o); if (!self.applying) { r.id = uuid(); r.cloudId = r.id; if (self.store) self.pushOrder(r); } return r; };
+
+      const insertBoy = S.insertBoy.bind(S);
+      S.insertBoy = b => { const r = insertBoy(b); if (!self.applying) { r.id = uuid(); r.cloudId = r.id; if (self.store) setTimeout(() => self.pushBoy(r, true)); } return r; };
+
+      const removeBoy = S.removeBoy.bind(S);
+      S.removeBoy = id => { removeBoy(id); if (live()) sb.from('couriers').update({ status: 'OFFLINE' }).eq('id', id); };
+
+      const save = S.save.bind(S);
+      S.save = () => { save(); if (live()) { clearTimeout(self.saveT); self.saveT = setTimeout(() => { S.boys.forEach(b => self.pushBoy(b)); self.pushConfig(); }, 700); } };
+
+      const open = M.open.bind(M);
+      M.open = (boyId, stops, boyOverride) => { const b = boyOverride || S.boy(boyId); M._ponte = !stops && b?.route?.link; open(boyId, stops, boyOverride); M._ponte = null; };
+      const mapsLink = M.mapsLink.bind(M);
+      M.mapsLink = st => M._ponte || mapsLink(st);
+    }
+
+    /* ============================ GPS ao vivo ============================ */
+    gps(b, c) {
+      const map = this.app.map.map; if (!map || b.status !== 'route') return;
+      let m = this.markers.get(b.id);
+      if (!m) {
+        m = L.marker([c.lat, c.lng], { zIndexOffset: 2000, icon: L.divIcon({ className: '', iconSize: [34, 34], iconAnchor: [17, 17],
+          html: `<div style="width:34px;height:34px;border-radius:50%;background:${b.color};border:3px solid #fff;box-shadow:0 0 0 6px ${b.color}33,0 4px 12px #0004;display:grid;place-items:center;font-size:16px">🛵</div>` }) }).addTo(map);
+        this.markers.set(b.id, m);
+      }
+      m.setLatLng([c.lat, c.lng]).bindTooltip(`${H(b.name.split(' ')[0])} · GPS`, { direction: 'top', offset: [0, -16] });
+    }
+    clearGps(b) { const m = this.markers.get(b.id); if (m) { m.remove(); this.markers.delete(b.id); } }
+  }
+
+  window.addEventListener('load', () => setTimeout(() => { if (window.app) window.app.cloud = new Sync(window.app); }, 0));
+})();
+</script>
+</body>
+</html>
