@@ -452,6 +452,151 @@
     .sp-cta-sub { display: none !important; }
     .sp-cta { padding: 0 6px 0 12px !important; font-size: 12.5px !important; }
   }
+
+  /* ===== enviar rotas: navegação ===== */
+  .sent-nav { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: -6px -6px 14px; padding: 6px; border-radius: 14px; background: var(--chip); }
+  .sent-nav button { display: inline-flex; align-items: center; gap: 6px; height: 36px; padding: 0 12px; border-radius: 10px; font-weight: 700; font-size: 12.5px; background: var(--solid); border: 1px solid var(--line); }
+  .sent-nav span.num { font-size: 12px; color: var(--muted); font-weight: 600; }
+  /* ===== girar raios no mapa ===== */
+  .rot-knob { width: 52px; height: 52px; border-radius: 50%; display: grid; place-items: center; background: linear-gradient(180deg, var(--red-l), var(--red) 55%, var(--red-d));
+    border: 3px solid #fff; box-shadow: 0 0 0 8px rgba(200,16,46,.22), 0 10px 22px rgba(60,0,8,.45); cursor: grab; animation: knobPulse 1.6s ease-in-out infinite; touch-action: none; }
+  @keyframes knobPulse { 50% { box-shadow: 0 0 0 14px rgba(200,16,46,.08), 0 10px 22px rgba(60,0,8,.45); } }
+  .rot-bar { position: fixed; z-index: 1150; left: 50%; transform: translateX(-50%); top: 80px; display: flex; align-items: center; gap: 12px; padding: 10px 10px 10px 14px; border-radius: 16px; font-size: 13px; white-space: nowrap; }
+  /* ===== montagem no celular: lista com botões ===== */
+  .phone-plan .pcols { display: none !important; }
+  .mp-list { flex: 1; min-height: 0; overflow-y: auto; padding: 0 10px 12px; }
+  .mp-tip { font-size: 11.5px; color: var(--muted); background: var(--chip); border-radius: 12px; padding: 8px 11px; margin-bottom: 10px; }
+  .mp-sec { position: relative; border-radius: 16px; background: var(--chip); padding: 6px 6px 6px; margin-bottom: 10px; overflow: hidden; }
+  .mp-sec::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 4px; background: var(--c); }
+  .mp-head { display: flex; align-items: center; gap: 9px; padding: 6px 4px 8px 10px; }
+  .mp-send { display: inline-flex; align-items: center; gap: 6px; height: 36px; padding: 0 13px; border-radius: 11px; color: #fff; font-weight: 700; font-size: 12.5px; background: var(--c); box-shadow: 0 6px 14px -6px var(--c); flex-shrink: 0; }
+  .mp-row { display: flex; align-items: center; gap: 8px; padding: 8px 6px 8px 10px; margin: 0 0 5px 4px; border-radius: 12px; background: var(--solid); border: 1px solid var(--line); }
+  .mp-row.on { border-color: var(--c); box-shadow: 0 0 0 2px color-mix(in srgb, var(--c) 25%, transparent); }
+  .mp-row .n { width: 24px !important; height: 24px !important; font-size: 11.5px !important; flex-shrink: 0; }
+  .mp-btn { width: 38px; height: 38px; border-radius: 11px; display: grid; place-items: center; background: var(--chip); color: var(--text); flex-shrink: 0; }
+  .mp-btn:disabled { opacity: .3; }
+  .mp-btn:active { transform: scale(.94); }
+  .mp-swap.on { background: var(--c); color: #fff; }
+  .mp-pick { margin: -2px 0 8px 4px; padding: 10px; border-radius: 12px; background: var(--solid); border: 1px dashed var(--line); }
+  .mp-dests { display: flex; flex-wrap: wrap; gap: 6px; }
+  .mp-dest { display: inline-flex; align-items: center; gap: 7px; height: 40px; padding: 0 12px 0 6px; border-radius: 12px; font-weight: 700; font-size: 13px; background: var(--chip); border: 1.5px solid color-mix(in srgb, var(--c) 45%, transparent); }
+  .mp-dest small { font-weight: 600; color: var(--muted); font-size: 11px; }
+  .mp-empty { font-size: 12px; color: var(--faint); text-align: center; padding: 14px 8px 10px; }
+  @media (max-width: 640px) {
+    #planSheet.phone-plan { height: auto !important; top: 70px !important; }
+    #planSheet.phone-plan.mini { top: auto !important; height: 60px !important; }
+    #planSheet.phone-plan.mini .mp-list { display: none; }
+    .rot-bar { top: 72px; left: 8px; right: 8px; transform: none; }
+  }
+
+  /* ===== novo pedido / localizar endereço ===== */
+  .lbl { display: block; font-size: 11.5px; color: var(--muted); margin: 0 0 4px 2px; font-weight: 500; }
+  .loc-res { margin-top: 6px; display: flex; flex-direction: column; gap: 4px; }
+  .loc-item { display: flex; align-items: center; gap: 8px; text-align: left; padding: 9px 10px; border-radius: 11px; background: var(--chip); font-size: 12.5px; }
+  button.loc-item:hover { background: var(--hover); }
+  .loc-sel { margin-top: 8px; display: flex; align-items: center; gap: 6px; padding: 10px 12px; border-radius: 12px; border: 1.5px dashed var(--line); font-size: 12.5px; }
+  .loc-sel.on { border-style: solid; border-color: var(--ok); background: color-mix(in srgb, var(--ok) 8%, transparent); }
+  .unplaced { margin: 0 18px 10px; padding: 11px; border-radius: 14px; background: color-mix(in srgb, var(--red) 8%, var(--chip)); border: 1px solid color-mix(in srgb, var(--red) 25%, transparent); font-size: 12.5px; }
+  .up-ic { width: 20px; height: 20px; border-radius: 50%; background: var(--red); color: #fff; font-weight: 800; display: grid; place-items: center; font-size: 12px; }
+  .up-row { display: flex; align-items: center; gap: 8px; padding: 8px; border-radius: 11px; background: var(--solid); margin-top: 5px; }
+  /* ===== Dashboard (tela semi-cheia) ===== */
+  #dash { position: fixed; z-index: 1250; left: 80px; right: 12px; top: 12px; bottom: 12px; border-radius: 22px; display: flex; flex-direction: column; overflow: hidden;
+    background: color-mix(in srgb, var(--solid) 96%, transparent) !important; animation: dashIn .22s ease-out; }
+  #dash[hidden] { display: none; }
+  #dash::before { content: ''; position: absolute; left: 0; right: 0; top: 0; height: 3px; background: linear-gradient(90deg, var(--red-d), var(--red), var(--red-l), var(--red), var(--red-d)); }
+  @keyframes dashIn { from { opacity: 0; transform: translateY(10px) scale(.99); } }
+  .dash-head { display: flex; align-items: center; gap: 8px; padding: 16px 16px 12px 20px; border-bottom: 1px solid var(--line); }
+  .dash-per button { padding: 0 12px; white-space: nowrap; }
+  .dash-body { flex: 1; min-height: 0; overflow-y: auto; padding: 16px 20px 22px; }
+  .kgrid { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 10px; margin-bottom: 14px; }
+  .kt { background: var(--chip); border-radius: 16px; padding: 13px 14px; min-width: 0; }
+  .kl { font-size: 11.5px; color: var(--muted); font-weight: 500; }
+  .kv { font-size: 22px; font-weight: 800; letter-spacing: -.02em; margin: 4px 0 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .ks { font-size: 11px; display: flex; gap: 6px; flex-wrap: wrap; }
+  .kd { font-weight: 700; } .kd.good { color: var(--ok); } .kd.bad { color: #e11d48; }
+  .dgrid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .dcard { background: var(--chip); border-radius: 18px; padding: 15px 16px 14px; min-width: 0; }
+  .d-wide { grid-column: span 2; }
+  .dt { font-weight: 700; font-size: 13.5px; } .ds { font-size: 11.5px; color: var(--muted); margin-top: 1px; }
+  .vb { position: relative; height: calc(var(--h) + 22px); margin-top: 12px; padding-left: 30px; }
+  .vb-grid { position: absolute; left: 0; right: 0; top: 0; height: var(--h); display: flex; flex-direction: column; justify-content: space-between; pointer-events: none; }
+  .vb-grid div { border-top: 1px dashed var(--line); height: 0; position: relative; }
+  .vb-grid span { position: absolute; left: 0; top: -7px; font-size: 10px; color: var(--faint); }
+  .vb-cols { position: relative; height: 100%; display: flex; align-items: flex-end; gap: 2px; }
+  .vb-col { flex: 1; height: 100%; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; cursor: default; min-width: 0; padding-bottom: 22px; position: relative; }
+  .vb-col > span { position: absolute; bottom: 4px; font-size: 10px; color: var(--muted); white-space: nowrap; }
+  .vb-bar { width: min(100%, 34px); min-height: 0; border-radius: 4px 4px 0 0; background: color-mix(in srgb, var(--red) 55%, var(--chip)); position: relative; transition: background .12s; }
+  .vb-bar.top { background: var(--red); }
+  .vb-col:hover .vb-bar { background: var(--red-l); }
+  .vb-bar em { position: absolute; top: -17px; left: 50%; transform: translateX(-50%); font-style: normal; font-size: 10.5px; font-weight: 800; color: var(--text); }
+  .hb { margin-top: 12px; display: flex; flex-direction: column; gap: 8px; }
+  .hb-row { display: grid; grid-template-columns: 118px 1fr 30px; align-items: center; gap: 8px; font-size: 12px; }
+  .hb-t { height: 10px; border-radius: 0 4px 4px 0; background: transparent; }
+  .hb-t i { display: block; height: 100%; border-radius: 0 4px 4px 0; background: var(--red); }
+  .hb-row:hover .hb-t i { background: var(--red-l); }
+  .hb-v { text-align: right; font-weight: 700; }
+  .mtab { margin-top: 10px; }
+  .mrow { display: grid; grid-template-columns: 1.4fr 1.3fr .6fr .6fr .9fr 1fr; align-items: center; gap: 10px; padding: 9px 4px; border-top: 1px solid var(--line); font-size: 12.5px; }
+  .mhead { border-top: 0; font-size: 11px; color: var(--muted); font-weight: 600; padding-top: 2px; }
+  .mbar1 { height: 4px; border-radius: 4px; background: var(--line); margin-top: 4px; overflow: hidden; } .mbar1 i { display: block; height: 100%; border-radius: 4px; }
+  #dashTip { position: fixed; z-index: 3000; pointer-events: none; background: var(--solid); color: var(--text); border: 1px solid var(--line); box-shadow: var(--shadow); border-radius: 10px; padding: 7px 10px; font-size: 12px; line-height: 1.4; }
+  @media (max-width: 1100px) { .kgrid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+  @media (max-width: 760px) { .dgrid { grid-template-columns: 1fr; } .d-wide { grid-column: auto; } .mrow { grid-template-columns: 1.3fr 1.2fr .9fr 1fr; } }
+  @media (max-width: 640px) {
+    #dash { left: 8px; right: 8px; top: 8px; bottom: calc(82px + env(safe-area-inset-bottom)); border-radius: 20px; }
+    .dash-head { padding: 12px 10px 10px 14px; flex-wrap: wrap; } .dash-head .flex-1 { display: none; } .dash-per { order: 5; width: 100% !important; display: flex !important; } .dash-per button { flex: 1; }
+    .dash-head > .min-w-0 { flex: 1; }
+    .dash-body { padding: 12px 10px 18px; }
+    .kgrid { grid-template-columns: 1fr 1fr; gap: 8px; } .kv { font-size: 19px; }
+    .hb-row { grid-template-columns: 96px 1fr 26px; }
+  }
+
+  /* ===== pedidos por foto ===== */
+  #modalBox.tk-wide { max-width: 640px; }
+  .tk-demo { font-size: 12px; padding: 9px 11px; border-radius: 12px; background: color-mix(in srgb, var(--warn) 12%, transparent); color: var(--text); margin-bottom: 10px; }
+  .tk-photos { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 8px; }
+  .tk-ph { position: relative; aspect-ratio: 3/4; border-radius: 12px; overflow: hidden; background: var(--chip); }
+  .tk-ph img { width: 100%; height: 100%; object-fit: cover; }
+  .tk-n { position: absolute; left: 6px; top: 6px; min-width: 20px; height: 20px; border-radius: 7px; background: rgba(0,0,0,.65); color: #fff; font-size: 11px; font-weight: 700; display: grid; place-items: center; }
+  .tk-x { position: absolute; right: 6px; top: 6px; width: 24px; height: 24px; border-radius: 50%; background: rgba(0,0,0,.65); color: #fff; font-size: 12px; }
+  .tk-scan { position: absolute; left: 0; right: 0; height: 30%; background: linear-gradient(180deg, transparent, rgba(200,16,46,.35), transparent); animation: tkScan 1.3s ease-in-out infinite; }
+  @keyframes tkScan { 0% { top: -30%; } 100% { top: 100%; } }
+  .tk-add { aspect-ratio: 3/4; border-radius: 12px; border: 1.5px dashed color-mix(in srgb, var(--red) 40%, var(--line)); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; cursor: pointer; font-size: 12px; text-align: center; padding: 4px; }
+  .tk-add:hover { background: var(--hover); } .tk-add small { color: var(--faint); font-size: 10px; }
+  .tk-spin { display: inline-block; width: 16px; height: 16px; border-radius: 50%; border: 2.5px solid #fff; border-top-color: transparent; animation: tkSpin .8s linear infinite; margin-right: 8px; vertical-align: -3px; }
+  @keyframes tkSpin { to { transform: rotate(360deg); } }
+  .tk-err, .tk-warn { margin-top: 10px; font-size: 12px; padding: 9px 11px; border-radius: 12px; background: color-mix(in srgb, var(--warn) 12%, transparent); }
+  .tk-sum { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+  .tk-sum > div { background: var(--chip); border-radius: 12px; padding: 8px 10px; min-width: 0; }
+  .tk-sum span { display: block; font-size: 10.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .tk-sum b { font-size: 15px; font-weight: 800; white-space: nowrap; }
+  .tk-list { margin-top: 10px; max-height: min(52vh, 460px); overflow-y: auto; display: flex; flex-direction: column; gap: 6px; padding-right: 2px; }
+  .tk-it { display: flex; gap: 9px; padding: 9px; border-radius: 13px; background: var(--chip); border: 1.5px solid transparent; }
+  .tk-it.warn { border-color: color-mix(in srgb, var(--warn) 55%, transparent); }
+  .tk-it.off { opacity: .45; }
+  .tk-chk { width: 24px; height: 24px; border-radius: 8px; border: 1.5px solid var(--line); background: var(--solid); color: #fff; font-weight: 800; font-size: 13px; flex-shrink: 0; margin-top: 2px; }
+  .tk-chk.on { background: var(--red); border-color: var(--red); }
+  .tk-in { width: 100%; background: transparent; border: 1px solid transparent; border-radius: 7px; padding: 1px 4px; margin-left: -4px; font-size: 12.5px; color: var(--text); }
+  .tk-in:focus { outline: none; border-color: var(--red); background: var(--solid); }
+  .tk-val { width: 74px; text-align: right; font-weight: 800; font-size: 13.5px; margin: 0; }
+  .tk-plat { padding: 1px 7px; border-radius: 6px; font-weight: 700; background: var(--solid); }
+  .tk-ifood { background: #ea1d2c; color: #fff; } .tk-aiqfome { background: #7b2cbf; color: #fff; } .tk-rappi { background: #ff441f; color: #fff; } .tk-whatsapp { background: #16a34a; color: #fff; }
+  .tk-loc { padding: 1px 6px; border-radius: 6px; background: var(--solid); font-weight: 600; }
+  @media (max-width: 640px) { .tk-sum { grid-template-columns: 1fr 1fr; } .tk-list { max-height: 46vh; } }
+
+  /* ===== localizador com Copiar ===== */
+  .loc-row { display: flex; align-items: center; gap: 8px; margin-top: 7px; padding: 6px 6px 6px 10px; border-radius: 11px; background: var(--chip); }
+  .loc-lbl { font-size: 10.5px; color: var(--muted); font-weight: 600; text-transform: uppercase; letter-spacing: .06em; }
+  .loc-num { flex: 1; font-size: 14px; font-weight: 800; letter-spacing: .06em; color: var(--text); white-space: nowrap; }
+  .loc-chip { display: inline-flex; align-items: center; gap: 5px; height: 28px; padding: 0 10px; border-radius: 9px; font-size: 11.5px; font-weight: 700;
+    background: var(--solid); border: 1px solid var(--line); color: var(--text); flex-shrink: 0; transition: background .15s, color .15s; }
+  .loc-chip:hover { border-color: var(--red); color: var(--red); }
+  .loc-chip.mini { height: 22px; padding: 0 7px; font-size: 11px; gap: 4px; border-radius: 7px; margin-right: 6px; }
+  .loc-chip.copied { background: var(--ok); border-color: var(--ok); color: #fff; }
+  .loc-chip.copied svg { display: none; }
+  .loc-chip.copied::before { content: '✓'; }
+  .loc-chip.mini.copied span { display: none; }
+  .loc-chip.mini.copied::after { content: 'copiado'; }
   .brand-hero .script { font-family: var(--script); font-size: 30px; line-height: 1; margin-top: 8px; }
 </style>
 </head>
@@ -500,6 +645,9 @@
   <button class="rail-btn rail-sec" data-label="Valores" data-a="panel" data-id="money" data-tip="Valores">
     <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="6" width="18" height="13" rx="3"/><path d="M3 10h18M16 15h2"/></svg>
   </button>
+  <button class="rail-btn rail-sec" data-label="Dashboard" data-a="dash" data-tip="Dashboard" id="railDash">
+    <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>
+  </button>
   <button class="rail-btn" data-label="Histórico" data-a="panel" data-id="history" data-tip="Histórico de rotas">
     <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5M12 7v5l3 2"/></svg>
   </button>
@@ -524,13 +672,13 @@
         <div class="ptitle">Pedidos</div>
         <div class="text-[11.5px] muted flex items-center gap-1.5 mt-0.5"><span class="live"></span>recebendo do iFood em tempo real</div>
       </div>
-      <div class="flex gap-1.5"><button class="btn btn-soft btn-sm" data-a="new-order">+ Novo</button><button class="btn btn-red btn-sm" data-a="plan-start">Montar rotas</button></div>
+      <div class="flex gap-1.5"><button class="btn btn-soft btn-sm" data-a="photo-orders" title="Adicionar vários pedidos tirando foto dos tickets">📷 Fotos</button><button class="btn btn-soft btn-sm" data-a="new-order">+ Novo</button><button class="btn btn-red btn-sm" data-a="plan-start">Montar rotas</button></div>
     </div>
     <div class="px-[18px] pb-3"><div class="seg" id="orderTabs">
       <button class="active" data-a="otab" data-id="queue">Cozinha <span id="cQueue" class="faint"></span></button>
       <button data-a="otab" data-id="route">Em rota <span id="cRoute" class="faint"></span></button>
     </div></div>
-    <div class="scroll flex-1 pb-3" id="listOrders"></div>
+    <div class="scroll flex-1 pb-3"><div id="unplacedBox"></div><div id="listOrders"></div></div>
   </section>
 
   <!-- Valores -->
@@ -656,6 +804,7 @@
 <div class="center-bar" style="top:12px"><div id="statsPill" class="glass rounded-full pl-4 pr-1.5 h-11 flex items-center gap-4 text-[12.5px]"></div></div>
 <!-- Montagem de rotas -->
 <div id="planSheet" class="glass off"></div>
+<div id="dash" class="glass" hidden></div><div id="dashTip" hidden></div>
 <div class="center-bar" style="top:60px"><div id="paintBar" class="glass hidden rounded-2xl pl-4 pr-2 py-2 flex items-center gap-3 text-[12.5px] whitespace-nowrap"></div></div>
 <div class="center-bar flex-col items-center gap-2" style="bottom:18px" id="toasts"></div>
 <div class="map-ctrl glass">
@@ -1037,8 +1186,19 @@ class Modal {
     $('#modal').addEventListener('click', e => { if (e.target.id === 'modal') this.close(); });
     document.addEventListener('keydown', e => { if (e.key === 'Escape') this.close(); });
   }
-  show(html) { $('#modalBox').innerHTML = html; $('#modal').classList.remove('closed'); setTimeout(() => $('#modalBox input')?.focus(), 50); }
-  close() { $('#modal').classList.add('closed'); }
+  show(html) { $('#modalBox').classList.remove('tk-wide'); $('#modalBox').innerHTML = html; $('#modal').classList.remove('closed'); setTimeout(() => $('#modalBox input')?.focus(), 50); }
+  close() { $('#modal').classList.add('closed'); this.sentList = null; }
+  /** Dentro de "rotas confirmadas": barra Voltar à lista / Próximo motoboy */
+  sentNav(boyId) {
+    const L = this.sentList; if (!L || !L.includes(boyId)) return;
+    this.sentDone.add(boyId);
+    const i = L.indexOf(boyId), nx = this.app.store.boy(L[(i + 1) % L.length]);
+    const bar = document.createElement('div'); bar.className = 'sent-nav';
+    bar.innerHTML = `<button data-a="sent-back"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>Lista</button>
+      <span class="num">${i + 1} de ${L.length}</span>
+      ${L.length > 1 && nx ? `<button data-a="share" data-id="${nx.id}" style="--c:${nx.color}"><span class="dot" style="--c:${nx.color}"></span>${esc(first(nx.name))}<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18l6-6-6-6"/></svg></button>` : '<span></span>'}`;
+    $('#modalBox').prepend(bar);
+  }
   head(title, sub, av) {
     return `<div class="flex items-center justify-between gap-3 mb-4"><div class="flex items-center gap-3">${av || ''}<div><div class="font-semibold text-[15px]">${title}</div>${sub ? `<div class="text-[12px] muted">${sub}</div>` : ''}</div></div>
       <button class="icon-btn" data-a="modal-close">✕</button></div>`;
@@ -1070,9 +1230,80 @@ class Modal {
         <button class="btn btn-soft btn-sm" data-a="copy-link">Copiar link</button>
         <a class="btn btn-soft btn-sm" target="_blank" rel="noopener" href="${link}">Abrir mapa</a>
       </div>`);
+    this.sentNav(b.id);
     $('#boyPhone').oninput = e => { b.phone = e.target.value; const real = this.app.store.boys.find(x => x.name === b.name); if (real) real.phone = b.phone; this.app.store.save(); $('#waLink').href = this.waLink(b.phone, msg); };
   }
   async copy(text, label = 'Link copiado') { try { await navigator.clipboard.writeText(text); this.app.ui.toast(label); } catch (e) { prompt('Copie:', text); } }
+
+  /* ---- Novo pedido pelo endereço / localizar endereço não encontrado ---- */
+  locate(opts) {
+    const L = this.loc = { mode: 'new', customer: '', phone: '', value: '', payment: 'pix', address: '', res: [], sel: null, ...this.loc?.keep ? this.loc : {}, ...opts };
+    const isNew = L.mode === 'new';
+    this.show(`${this.head(isNew ? 'Novo pedido' : 'Localizar endereço', isNew ? 'Balcão, telefone ou WhatsApp' : `${esc(L.customer || 'Pedido')} · o mapa não achou este endereço`)}
+      ${isNew ? `<div class="grid grid-cols-2 gap-2">
+        <div class="col-span-2"><label class="lbl">Cliente</label><input id="locName" class="inp" value="${esc(L.customer)}" placeholder="Nome do cliente"></div>
+        <div><label class="lbl">Telefone</label><input id="locPhone" class="inp" inputmode="tel" value="${esc(L.phone)}" placeholder="(44) 9…"></div>
+        <div><label class="lbl">Valor</label><input id="locValue" class="inp" inputmode="decimal" value="${esc(L.value)}" placeholder="R$ 0,00"></div>
+        <div class="col-span-2"><label class="lbl">Pagamento</label><div class="seg !p-[3px]" id="locPay">${[['pix', 'Pix/App'], ['dinheiro', 'Dinheiro'], ['cartao', 'Cartão']].map(([k, t]) => `<button type="button" data-pay="${k}" class="${L.payment === k ? 'active' : ''}">${t}</button>`).join('')}</div></div>
+      </div>` : ''}
+      <label class="lbl ${isNew ? 'mt-3' : ''}">Endereço</label>
+      <input id="locQ" class="inp" value="${esc(L.address)}" placeholder="Rua, número, bairro" autocomplete="off">
+      <div id="locRes" class="loc-res"></div>
+      <div id="locSel" class="loc-sel ${L.sel ? 'on' : ''}">${L.sel ? `📍 <b>${esc(L.sel.street)}</b>${L.sel.bairro ? ` · ${esc(L.sel.bairro)}` : ''}<span class="faint num ml-auto">${Geo.dist(STORE, L.sel).toFixed(1).replace('.', ',')} km</span>` : '<span class="faint">Digite o endereço e escolha na lista, ou marque no mapa</span>'}</div>
+      <div class="grid grid-cols-2 gap-2 mt-3">
+        <button class="btn btn-soft" data-a="loc-pick">📍 Marcar no mapa</button>
+        <button class="btn btn-red" data-a="loc-save" ${L.sel ? '' : 'disabled'}>${isNew ? 'Criar pedido' : 'Salvar local'}</button>
+      </div>
+      ${isNew ? '<div class="text-center mt-3"><button class="text-[11.5px] faint underline" data-a="demo-order">ou criar um pedido de exemplo</button></div>' : ''}`);
+    const keep = () => { if (!isNew) return; L.customer = $('#locName').value; L.phone = $('#locPhone').value; L.value = $('#locValue').value; };
+    if (isNew) { ['#locName', '#locPhone', '#locValue'].forEach(q => $(q).oninput = keep); $('#locPay').onclick = e => { const b = e.target.closest('[data-pay]'); if (!b) return; L.payment = b.dataset.pay; $$('#locPay button').forEach(x => x.classList.toggle('active', x === b)); }; }
+    $('#locQ').oninput = e => { L.address = e.target.value; clearTimeout(this._locT); this._locT = setTimeout(() => this.locSearch(), 450); };
+    if (L.address && !L.sel && !L.res.length) this.locSearch(); else this.locList();
+    if (!isNew || L.customer) setTimeout(() => $('#locQ')?.focus(), 60);
+  }
+  async locSearch() {
+    const L = this.loc, q = (L.address || '').trim(); if (q.length < 4) { L.res = []; return this.locList(); }
+    $('#locRes').innerHTML = '<div class="loc-item faint">Buscando…</div>';
+    const clean = q.replace(/\b(ap(to)?|apartamento|bloco|bl|casa|fundos|frente|sala|lote|qd|quadra)\b[^,]*/gi, ' ').replace(/\b(zn|zona)\s*(\d+)/gi, 'Zona $2');
+    const R = this.app.store.config.radiusKm + 3; let res = [];
+    try {
+      const j = await (await fetch(`https://photon.komoot.io/api/?q=${encodeURIComponent(clean + ', Maringá')}&lat=${STORE.lat}&lon=${STORE.lng}&limit=7&lang=pt`)).json();
+      res = (j.features || []).map(f => { const pr = f.properties; return { lat: f.geometry.coordinates[1], lng: f.geometry.coordinates[0],
+        street: [pr.street || pr.name, pr.housenumber].filter(Boolean).join(', '), bairro: pr.district || pr.locality || pr.suburb || pr.city || '' }; });
+    } catch (e) { }
+    if (!res.length) try {
+      const j = await (await fetch(`https://nominatim.openstreetmap.org/search?format=json&addressdetails=1&limit=6&countrycodes=br&q=${encodeURIComponent(clean + ', Maringá')}`)).json();
+      res = j.map(r => ({ lat: +r.lat, lng: +r.lon, street: [r.address?.road, r.address?.house_number].filter(Boolean).join(', ') || r.display_name.split(',')[0], bairro: r.address?.suburb || r.address?.city_district || '' }));
+    } catch (e) { }
+    L.res = res.filter(r => Geo.dist(STORE, r) <= R && r.street).slice(0, 5);
+    this.locList();
+  }
+  locList() {
+    const L = this.loc, el = $('#locRes'); if (!el) return;
+    el.innerHTML = L.res.map((r, i) => `<button class="loc-item" data-a="loc-res" data-id="${i}"><span>📍</span><span class="min-w-0 flex-1 truncate"><b>${esc(r.street)}</b>${r.bairro ? ` <span class="muted">· ${esc(r.bairro)}</span>` : ''}</span><span class="faint num text-[11px]">${Geo.dist(STORE, r).toFixed(1).replace('.', ',')} km</span></button>`).join('')
+      || ((L.address || '').length >= 4 && !L.sel ? '<div class="loc-item faint">Nada encontrado perto da loja — use "Marcar no mapa"</div>' : '');
+  }
+  locChoose(i) { const L = this.loc, r = L.res[i]; if (!r) return; L.sel = r; L.res = []; this.locate({ ...L }); }
+  locPick() {
+    const L = this.loc; this.close();
+    this.app.map.pickPoint(ll => {
+      const near = ADDRESSES.reduce((m, x) => Geo.dist(ll, x) < Geo.dist(ll, m) ? x : m, ADDRESSES[0]);
+      L.sel = { lat: ll.lat, lng: ll.lng, street: (L.address || '').trim() || 'Ponto marcado no mapa', bairro: Geo.dist(ll, near) < 1.2 ? near.bairro : '' };
+      this.locate({ ...L });
+    });
+  }
+  locSave() {
+    const L = this.loc, st = this.app.store; if (!L.sel) return;
+    if (L.mode === 'fix') { this.close(); this.app.placeUnplaced(L.row, L.sel); this.loc = null; return; }
+    const name = (L.customer || '').trim() || 'Cliente balcão', value = +String(L.value || '0').replace(/[^\d,.]/g, '').replace(/\.(?=\d{3})/g, '').replace(',', '.') || 0;
+    const live = !!this.app.cloud?.store, mk = d => live ? this.app.cloud.quiet(() => st.insertOrder(d)) : st.insertOrder(d);
+    const o = mk({ customer: name, street: L.sel.street, bairro: L.sel.bairro || '', lat: L.sel.lat, lng: L.sel.lng, value,
+      createdAt: this.app.clock.now, prepMs: 0, status: 'ready', readyAt: this.app.clock.now, phone: (L.phone || '').replace(/\D/g, ''), payment: L.payment });
+    o.code = 'BL-' + String(1000 + Math.floor(Math.random() * 9000));
+    this.close(); this.loc = null; st.changed();
+    this.app.ui.toast(`🧾 Pedido <b>${esc(o.code)}</b> · ${esc(name)} entrou na fila`);
+    if (live) { o.id = crypto.randomUUID(); o.cloudId = o.id; this.app.cloud.pushOrder(o); }
+  }
 
   /* ---- Novo motoboy ---- */
   newBoy() {
@@ -1110,17 +1341,18 @@ class Modal {
 
   /** Depois de confirmar a montagem: enviar cada rota ao celular do motoboy */
   sent(boys) {
+    this.sentList = boys.map(b => b.id); this.sentDone ||= new Set();
     this.show(`${this.head(`${boys.length} rota${boys.length > 1 ? 's' : ''} confirmada${boys.length > 1 ? 's' : ''}`, 'Envie cada rota para o celular do motoboy')}
       <div class="space-y-2">${boys.map(b => {
         const stops = this.stopsOf(b), link = this.mapsLink(stops);
         const msg = `🛵 Rota ${first(b.name)} — ${stops.length} entrega${stops.length > 1 ? 's' : ''}\n\n` + stops.map((o, i) => `${i + 1}. ${o.customer} — ${o.street}, ${o.bairro}`).join('\n') + `\n\n👉 Toque para abrir a rota: ${link}`;
         return `<div class="flex items-center gap-3 p-3 rounded-xl" style="background:var(--chip)">
           <span class="av" style="--c:${b.color}">${initials(b.name)}</span>
-          <div class="flex-1 min-w-0"><div class="font-semibold truncate">${esc(b.name)}</div><div class="text-[11.5px] muted">${stops.length} parada${stops.length > 1 ? 's' : ''} · ${esc(b.region || '')}</div></div>
-          <a class="btn btn-green btn-sm" target="_blank" rel="noopener" href="${this.waLink(b.phone, msg)}">WhatsApp</a>
+          <div class="flex-1 min-w-0"><div class="font-semibold truncate">${esc(b.name)}</div><div class="text-[11.5px] muted truncate">${this.sentDone.has(b.id) ? '<b style="color:var(--ok)">✓ enviada</b> · ' : ''}${stops.length} parada${stops.length > 1 ? 's' : ''} · ${esc(b.region || '')}</div></div>
+          <a class="btn btn-green btn-sm" target="_blank" rel="noopener" href="${this.waLink(b.phone, msg)}" data-sent-mark="${b.id}">WhatsApp</a>
           <button class="btn btn-soft btn-sm" data-a="share" data-id="${b.id}">QR</button></div>`;
       }).join('')}</div>
-      <button class="btn btn-accent w-full mt-4" data-a="modal-close">Concluir</button>`);
+      <button class="btn btn-accent w-full mt-4" data-a="sent-done">Concluir</button>`);
   }
 
   /* ---- Confirmação ---- */
@@ -1255,6 +1487,8 @@ class Planner {
     this.reconcile();
     const v = this.view(), cap = this.app.store.config.capacity, km = x => x.toLocaleString('pt-BR', { maximumFractionDigits: 1 });
     const total = v.cols.reduce((s, c) => s + c.seq.length, 0), routes = v.cols.filter(c => c.seq.length).length;
+    if (innerWidth <= 640) return this.renderPhone(el, v, cap, km, total, routes);
+    el.classList.remove('phone-plan');
     const chip = (o, i, color) => `<div class="chip" draggable="true" data-oid="${o.id}">
         ${i != null ? `<span class="n" style="--c:${color}">${i + 1}</span>` : '<span class="n wait" style="--c:var(--faint)">·</span>'}
         <div class="min-w-0 flex-1 leading-tight"><div class="chip-name truncate">${esc(o.customer)}</div>
@@ -1293,6 +1527,55 @@ class Planner {
         <button class="btn btn-red btn-sm" data-a="plan-confirm" ${total ? '' : 'disabled'}><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M22 2L11 13M22 2l-7 20-4-9-9-4z"/></svg>Enviar ${routes || ''} rota${routes === 1 ? '' : 's'}</button>
       </div>
       <div class="pcols">${cols}${queue}</div>`;
+  }
+  /** Move um pedido uma posição para cima/baixo dentro da rota (celular) */
+  step(oid, bid, d) {
+    const v = this.view(); if (!v) return;
+    const list = bid === 'queue' ? v.queue : v.cols.find(c => c.b.id === bid)?.seq || [];
+    const i = list.findIndex(o => o.id === oid), j = i + d; if (i < 0 || j < 0 || j >= list.length) return;
+    this.move(oid, bid, d < 0 ? j : j + 1);
+  }
+  /** Celular: uma lista por motoboy, com botões grandes em vez de arrastar */
+  renderPhone(el, v, cap, km, total, routes) {
+    el.classList.toggle('mini', !!this.mini); el.classList.add('phone-plan');
+    const row = (o, i, list, bid, color) => {
+      const on = this.pick === o.id;
+      const dests = v.cols.filter(c => c.b.id !== bid).map(c => `<button class="mp-dest" style="--c:${c.b.color}" data-a="plan-to" data-id="${o.id}|${c.b.id}"><span class="av !w-6 !h-6 !text-[9px]" style="--c:${c.b.color}">${initials(c.b.name)}</span>${esc(first(c.b.name))}<small>${c.seq.length}/${cap}</small></button>`).join('')
+        + (bid !== 'queue' ? `<button class="mp-dest" style="--c:var(--faint)" data-a="plan-to" data-id="${o.id}|queue"><span class="av !w-6 !h-6" style="--c:var(--faint)">⏸</span>Depois</button>` : '');
+      return `<div class="mp-row ${on ? 'on' : ''}" style="--c:${color}">
+        <span class="n" style="--c:${color}">${i != null ? i + 1 : '·'}</span>
+        <div class="min-w-0 flex-1 leading-tight"><div class="font-semibold text-[13.5px] truncate">${esc(o.customer)}</div><div class="text-[11.5px] muted truncate">${esc(o.bairro)} · ${money(o.value)}</div></div>
+        ${i != null && list.length > 1 ? `<button class="mp-btn" data-a="plan-up" data-id="${o.id}|${bid}" ${i === 0 ? 'disabled' : ''} aria-label="Subir"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M6 15l6-6 6 6"/></svg></button>
+          <button class="mp-btn" data-a="plan-down" data-id="${o.id}|${bid}" ${i === list.length - 1 ? 'disabled' : ''} aria-label="Descer"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></button>` : ''}
+        <button class="mp-btn mp-swap ${on ? 'on' : ''}" data-a="plan-pick" data-id="${o.id}" aria-label="Trocar de motoboy"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M7 4L3 8l4 4M3 8h14M17 20l4-4-4-4M21 16H7"/></svg></button>
+      </div>${on ? `<div class="mp-pick"><div class="text-[11px] muted mb-2">Mandar <b>${esc(o.customer)}</b> para:</div><div class="mp-dests">${dests}</div></div>` : ''}`;
+    };
+    const sec = c => {
+      const over = c.seq.length > cap;
+      return `<section class="mp-sec" style="--c:${c.b.color}">
+        <div class="mp-head">
+          <span class="av !w-9 !h-9" style="--c:${c.b.color}">${initials(c.b.name)}</span>
+          <div class="min-w-0 flex-1 leading-tight"><div class="font-semibold text-[14px] truncate">${esc(c.b.name)}</div>
+            <div class="text-[11.5px] muted truncate"><span style="color:var(--c);font-weight:700">${esc(c.b.region || '')}</span> · <span class="num" style="${over ? 'color:#e11d48;font-weight:700' : ''}">${c.seq.length}/${cap}</span>${c.m ? ` · ${km(c.m.km)} km · ${Math.round(c.m.min)} min` : ''}</div></div>
+          ${c.manual && c.seq.length > 1 ? `<button class="mp-btn" data-a="plan-auto" data-id="${c.b.id}" title="Voltar à melhor ordem" style="color:var(--warn)"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5"/></svg></button>` : ''}
+          ${c.seq.length ? `<button class="mp-send" data-a="plan-one" data-id="${c.b.id}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M22 2L11 13M22 2l-7 20-4-9-9-4z"/></svg>Enviar</button>` : ''}
+        </div>
+        ${c.seq.map((o, i) => row(o, i, c.seq, c.b.id, c.b.color)).join('') || '<div class="mp-empty">Sem pedidos — toque em ⇄ num pedido para trazer para cá</div>'}
+      </section>`;
+    };
+    el.innerHTML = `
+      <div class="plan-bar">
+        <button class="plan-grip" data-a="plan-mini"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="${this.mini ? 'M6 15l6-6 6 6' : 'M6 9l6 6 6-6'}"/></svg></button>
+        <div class="leading-tight min-w-0"><div class="font-bold text-[14px]">Montar rotas</div><div class="text-[11.5px] muted num">${routes} rota${routes === 1 ? '' : 's'} · ${total} pedido${total === 1 ? '' : 's'}</div></div>
+        <div class="flex-1"></div>
+        <button class="btn btn-soft btn-sm" data-a="plan-close">Cancelar</button>
+        <button class="btn btn-red btn-sm" data-a="plan-confirm" ${total ? '' : 'disabled'}>Enviar ${routes || ''}</button>
+      </div>
+      <div class="mp-list scroll">
+        <div class="mp-tip">Use <b>↑ ↓</b> para mudar a ordem e <b>⇄</b> para passar o pedido para outro motoboy.</div>
+        ${v.cols.map(sec).join('')}
+        ${v.queue.length ? `<section class="mp-sec" style="--c:var(--faint)"><div class="mp-head"><span class="av !w-9 !h-9" style="--c:var(--faint)">⏸</span><div class="flex-1"><div class="font-semibold text-[14px]">Para depois</div><div class="text-[11.5px] muted">${v.queue.length} sem lugar na bag</div></div></div>${v.queue.map(o => row(o, null, v.queue, 'queue', 'var(--faint)')).join('')}</section>` : ''}
+      </div>`;
   }
   bind() {
     const el = $('#planSheet');
@@ -1334,7 +1617,8 @@ class MapView {
       .addTo(this.map).bindTooltip(() => esc(STORE.name), { className: 'tip', direction: 'top', offset: [0, -18] });
     this.storeMarker.dragging.disable();
     this.storeMarker.on('dragend', e => { const ll = e.target.getLatLng(); this.app.setStore(ll.lat, ll.lng); });
-    this.map.on('click', e => { if (this.picking) this.app.setStore(e.latlng.lat, e.latlng.lng); });
+    this.map.on('click', e => { if (this.pointCb) { const cb = this.pointCb; this.pickPoint(null); cb(e.latlng); return; } if (this.picking) this.app.setStore(e.latlng.lat, e.latlng.lng); });
+    this.map.on('contextmenu', e => { e.originalEvent?.preventDefault?.(); if (!this.app.planner?.open && !this.picking && !this.app.painter?.active) this.app.rotateMode(true); });   // segurar o dedo no mapa / botão direito
     this.histLayer = L.layerGroup().addTo(this.map);
     this.pins = new Map();
   }
@@ -1347,6 +1631,13 @@ class MapView {
     if (on) { bar.classList.remove('hidden'); bar.innerHTML = `<span>📍 Clique no mapa onde fica a loja — ou arraste o escudo</span><button class="btn btn-accent btn-sm" data-a="store-pick">Concluir</button>`; }
     else if (!this.app.painter?.active) bar.classList.add('hidden');
     $('#storePickBtn').textContent = on ? 'Concluir marcação' : '📍 Marcar no mapa';
+  }
+  /** Toque no mapa para escolher um ponto (endereço do cliente) */
+  pickPoint(cb) {
+    this.pointCb = cb; $('#map').classList.toggle('painting-map', !!cb);
+    const bar = $('#paintBar');
+    if (cb) { bar.classList.remove('hidden'); bar.innerHTML = `<span>📍 Toque no mapa onde fica o cliente</span><button class="btn btn-soft btn-sm" data-a="point-cancel">Cancelar</button>`; }
+    else if (!this.picking && !this.app.painter?.active) bar.classList.add('hidden');
   }
   /** Desenha uma rota do histórico */
   showHistory(h) {
@@ -1514,7 +1805,24 @@ class UI {
           st.save(); this.layout(); app.map.applyTheme(); break;
         }
         case 'otab': this.otab = id; $$('#orderTabs button').forEach(b => b.classList.toggle('active', b.dataset.id === id)); this.renderOrders(); this.tick(); break;
-        case 'new-order': app.newOrder(); break;
+        case 'new-order': app.modal.locate({ mode: 'new' }); break;
+        case 'photo-orders': app.tickets.open(); break;
+        case 'tk-read': app.tickets.read(); break;
+        case 'tk-del': app.tickets.removePhoto(+id); break;
+        case 'tk-add': app.tickets.add(); break;
+        case 'tk-again': app.tickets.reset(); break;
+        case 'tk-toggle': app.tickets.toggle(+id); break;
+        case 'demo-order': app.modal.close(); app.newOrder(); break;
+        case 'fix-addr': { const u = app.unplaced.find(x => x.id === id); if (u) app.modal.locate({ mode: 'fix', row: u, address: u.address, customer: u.customer }); break; }
+        case 'loc-pick': app.modal.locPick(); break;
+        case 'loc-res': app.modal.locChoose(+id); break;
+        case 'loc-save': app.modal.locSave(); break;
+        case 'point-cancel': app.map.pickPoint(null); break;
+        case 'dash': app.dash.toggle(); break;
+        case 'dash-close': app.dash.toggle(false); break;
+        case 'dash-period': app.dash.period = id; app.dash.render(); break;
+        case 'dash-demo': app.dash.demo = !app.dash.isDemo(); app.dash.render(); break;
+        case 'dash-csv': app.dash.csv(); break;
         case 'step': { const lim = { capacity: [1, 8], slaMin: [1, 45] }[id]; cfg[id] = clamp(cfg[id] + +el.dataset.d, ...lim); st.save(); st.changed(); this.renderSettings(); break; }
         case 'speed': app.clock.speed = +id; $$('#speedSeg button').forEach(b => b.classList.toggle('active', b === el)); break;
         case 'zoom': app.map.map.setZoom(app.map.map.getZoom() + +id); break;
@@ -1537,6 +1845,13 @@ class UI {
           break;
         }
         case 'share': app.modal.open(id); break;
+        case 'sent-back': { const L = app.modal.sentList || []; app.modal.sent(L.map(x => st.boy(x)).filter(Boolean)); break; }
+        case 'sent-done': app.modal.close(); app.modal.sentDone = new Set(); break;
+        case 'plan-up': case 'plan-down': { const [oid, bid] = id.split('|'); app.planner.step(oid, bid, a === 'plan-up' ? -1 : 1); break; }
+        case 'plan-pick': app.planner.pick = app.planner.pick === id ? null : id; app.planner.render(); break;
+        case 'plan-to': { const [oid, to] = id.split('|'); app.planner.pick = null; app.planner.move(oid, to); break; }
+        case 'rotate-map': app.rotateMode(true); break;
+        case 'rotate-done': app.rotateMode(false); break;
         case 'modal-close': app.modal.close(); break;
         case 'copy-link': app.modal.copy(app.modal.link); break;
         case 'copy-summary': app.modal.copy(this.summary(), 'Resumo copiado'); break;
@@ -1600,11 +1915,15 @@ class UI {
       <i class="sp-sep"></i>
       <div class="sp-group"><div class="sp-lbl"><b class="num">${onRoute.length}</b> em rota</div>${stack(onRoute, 'nenhuma')}</div>
       ${this.app.planner?.open ? '' : `<button class="sp-cta" data-a="plan-start"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18l-6 3V6l6-3 6 3 6-3v15l-6 3-6-3zM9 3v15M15 6v15"/></svg><span class="leading-none text-left"><span class="block">Montar rotas</span><span class="sp-cta-sub">${readyN ? `${readyN} pedido${readyN > 1 ? 's' : ''} pronto${readyN > 1 ? 's' : ''}` : 'sem pedidos'}</span></span>${readyN ? `<span class="sp-badge num">${readyN}</span>` : ''}</button>`}`;
-    this.app.planner?.render(); this.renderHistory();
+    this.app.planner?.render(); this.renderHistory(); if (this.app.dash?.open && !this._dashT) this._dashT = setTimeout(() => { this._dashT = null; this.app.dash.render(); }, 1500);
     this.status(); this.ready = true; this.tick();
   }
 
   renderOrders() {
+    const U = this.app.unplaced || [], ub = $('#unplacedBox');
+    if (ub) ub.innerHTML = U.length ? `<div class="unplaced"><div class="flex items-center gap-2 mb-2"><span class="up-ic">!</span><b>${U.length} endereço${U.length > 1 ? 's' : ''} não encontrado${U.length > 1 ? 's' : ''}</b></div>
+      ${U.map(u => `<div class="up-row"><div class="min-w-0 flex-1 leading-tight"><div class="font-semibold truncate">${esc(u.customer || 'Cliente')} <span class="muted font-medium">${u.external_id ? '#' + esc(u.external_id) : ''}</span></div><div class="text-[11.5px] muted truncate">${esc(u.address || 'sem endereço na comanda')}</div></div>
+        <button class="btn btn-red btn-sm" data-a="fix-addr" data-id="${esc(u.id)}">Localizar</button></div>`).join('')}</div>` : '';
     const st = this.app.store, queue = st.queue().sort((a, b) => b.createdAt - a.createdAt), route = st.onRoute();
     $('#cQueue').textContent = queue.length; $('#cRoute').textContent = route.length;
     const list = this.otab === 'queue' ? queue : route, box = $('#listOrders');
@@ -1623,6 +1942,7 @@ class UI {
     return `<div data-k="${o.id}" data-a="order" data-id="${o.id}" class="order" style="--c:${b ? b.color : 'var(--line)'}">
       <div class="flex justify-between gap-3"><span class="font-semibold truncate">${esc(o.customer)}</span>${waiting ? `<span class="num text-[12px] font-medium" data-since="${o.createdAt}"></span>` : `<span class="num text-[12px] muted">${money(o.value)}</span>`}</div>
       <div class="text-[12px] muted truncate">${esc(o.bairro)}${waiting ? ` · ${money(o.value)}` : ''}${o.farAway ? ' · <span style="color:#e11d48">fora do raio</span>' : ''}</div>
+      ${o.localizador ? locChip(o.localizador) : ''}
       <div class="flex justify-between items-center gap-2 mt-2 text-[11.5px]">${left}${right}</div>
       ${o.status === 'preparing' ? `<button class="act btn btn-soft btn-sm" data-a="ready" data-id="${o.id}">Marcar pronto</button>` : ''}
       ${o.status === 'route' ? `<button class="act btn btn-soft btn-sm" data-a="done" data-id="${o.id}">Entregue</button>` : ''}
@@ -1655,7 +1975,7 @@ class UI {
       const p = b.plan;
       return `<div data-k="${b.id}" class="boy ${painting ? 'painting' : ''}" style="--c:${b.color}">${head}
         ${b.bag.length ? `
-          <ol class="stops">${b.bag.map((o, i) => `<li><span class="n ${o.status === 'ready' ? '' : 'wait'}">${i + 1}</span><span class="flex-1 truncate">${esc(o.bairro)}</span><span class="text-[11.5px] ${o.status === 'ready' ? '' : 'faint'}" style="${o.status === 'ready' ? 'color:var(--ok)' : ''}">${o.status === 'ready' ? 'pronto' : 'preparando'}</span></li>`).join('')}</ol>
+          <ol class="stops">${b.bag.map((o, i) => `<li><span class="n ${o.status === 'ready' ? '' : 'wait'}">${i + 1}</span><span class="flex-1 truncate">${esc(o.bairro)}</span>${o.localizador ? locChip(o.localizador, true) : ''}<span class="text-[11.5px] ${o.status === 'ready' ? '' : 'faint'}" style="${o.status === 'ready' ? 'color:var(--ok)' : ''}">${o.status === 'ready' ? 'pronto' : 'preparando'}</span></li>`).join('')}</ol>
           <div class="flex items-center justify-between mt-3 text-[12px]">
             <span class="muted num">${b.bag.length}/${cap} · ${p.real ? '' : '≈'}${p.km.toFixed(1)} km · ${Math.round(p.min)} min</span>
             ${b.ready ? `<span class="pill pill-ok">pronto p/ sair</span>` : p.optimal ? `<span class="text-[11px]" style="color:var(--ok)">✓ melhor ordem</span>` : `<span class="text-[11px] faint">calculando…</span>`}
@@ -1668,7 +1988,7 @@ class UI {
     const r = b.route, orders = r.ids.map(id => st.order(id)).filter(Boolean);
     return `<div data-k="${b.id}" class="boy ${painting ? 'painting' : ''}" style="--c:${b.color}">${head}
       <div class="text-[12px] muted mt-3">Saiu ${hhmm(r.leftAt)} · volta prevista <b style="color:var(--text)">${hhmm(r.leftAt + r.m.backMin * 60000)}</b> · ${r.m.real ? '' : '≈'}${r.m.km.toFixed(1)} km</div>
-      <ol class="stops">${orders.map((o, i) => { const done = o.status === 'delivered'; return `<li class="${done ? 'opacity-50' : ''}"><span class="n ${done ? 'done' : ''}">${done ? '✓' : i + 1}</span><span class="flex-1 truncate">${esc(o.bairro)}</span><span class="text-[11.5px] faint">${done ? 'entregue' : esc(first(o.customer))}</span></li>`; }).join('')}</ol>
+      <ol class="stops">${orders.map((o, i) => { const done = o.status === 'delivered'; return `<li class="${done ? 'opacity-50' : ''}"><span class="n ${done ? 'done' : ''}">${done ? '✓' : i + 1}</span><span class="flex-1 truncate">${esc(o.bairro)}</span>${o.localizador && !done ? locChip(o.localizador, true) : ''}<span class="text-[11.5px] faint">${done ? 'entregue' : esc(first(o.customer))}</span></li>`; }).join('')}</ol>
       ${b.waiting.length ? `<div class="text-[11.5px] faint mt-2">+${b.waiting.length} da zona aguardando a volta</div>` : ''}
       <div class="flex gap-2 mt-3">${orders.some(o => o.status === 'route') ? share : ''}<button class="btn btn-accent btn-sm flex-1" data-a="back" data-id="${b.id}" title="Marca as entregas, libera o motoboy e salva no histórico">✓ Concluída</button></div>
     </div>`;
@@ -1797,7 +2117,8 @@ class UI {
       html = `<div class="glabel">Divisão automática</div>
         <div class="group"><div class="py-3"><div class="flex items-center justify-between"><span>Girar divisão</span><span class="num font-semibold">${c.sectorRotate}°</span></div>
           <input type="range" min="0" max="${Math.round(360 / Math.max(1, N)) - 1}" step="1" value="${c.sectorRotate}" data-rotate class="!w-full mt-2">
-          <div class="text-[11.5px] muted">Ajuste para as divisas caírem em avenidas ou bairros que fazem sentido.</div></div></div>
+          <button class="btn btn-soft btn-sm w-full mt-2" data-a="rotate-map"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-3-6.7L21 8M21 3v5h-5"/></svg>Girar direto no mapa</button>
+          <div class="text-[11.5px] muted mt-2">Dica: segure o dedo no mapa (ou clique com o botão direito) para girar os raios ali mesmo.</div></div></div>
         <div class="glabel flex items-center justify-between">${N} raio${N === 1 ? '' : 's'} <span class="normal-case tracking-normal font-medium faint">arraste o motoboy para trocar</span></div><div class="zk-board">${cards}</div>
         <div class="text-[11.5px] faint mx-[18px] mt-2">Os raios acompanham o número de motoboys: entrou ou saiu alguém, a área é redividida automaticamente.</div>`;
     } else {
@@ -1951,6 +2272,310 @@ class UI {
   });
 })();
 
+document.addEventListener('click', e => { const w = e.target.closest?.('[data-sent-mark]'); if (w && window.app?.modal) { app.modal.sentDone?.add(w.dataset.sentMark); setTimeout(() => app.modal.sentList && app.modal.sent(app.modal.sentList.map(x => app.store.boy(x)).filter(Boolean)), 400); } });
+/* =============================================================================
+ * Dashboard — relatório do dia / 7 / 30 dias. Usa o histórico de rotas real;
+ * com pouco histórico, mostra dados de exemplo (chave "Dados de exemplo").
+ * ========================================================================== */
+class Dashboard {
+  constructor(app) {
+    this.app = app; this.period = '7'; this.demo = null; this.open = false;
+    document.addEventListener('keydown', e => { if (e.key === 'Escape' && this.open) this.toggle(false); });
+    const tip = () => $('#dashTip');
+    document.addEventListener('pointermove', e => { const t = e.target.closest?.('#dash [data-tip]'); const el = tip(); if (!el) return; if (!t) { el.hidden = true; return; }
+      el.innerHTML = t.dataset.tip; el.hidden = false; const r = el.getBoundingClientRect(); el.style.left = Math.min(innerWidth - r.width - 8, Math.max(8, e.clientX - r.width / 2)) + 'px'; el.style.top = Math.max(8, e.clientY - r.height - 14) + 'px'; });
+  }
+  toggle(on = !this.open) {
+    this.open = on; $('#dash').hidden = !on; $('#dashTip').hidden = true; $('#railDash')?.classList.toggle('active', on);
+    if (on) { this.app.ui.left = null; this.app.ui.right = false; this.app.ui.layout(); this.render(); }
+  }
+  real() { return this.app.history.items.filter(h => h.stops?.length && h.leftAt); }
+  isDemo() { return this.demo ?? this.real().length < 15; }
+  fake() {
+    if (this._fake) return this._fake;
+    let seed = 20261128; const rnd = () => ((seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296);
+    const boys = this.app.store.boys.length ? this.app.store.boys.map(b => ({ name: b.name, color: b.color })) : DEFAULT_BOYS.map(([n], i) => ({ name: n, color: COLORS[i] }));
+    const skill = boys.map(() => 0.8 + rnd() * 0.5), hours = [11, 11, 12, 12, 12, 13, 18, 18, 19, 19, 19, 19, 20, 20, 20, 20, 20, 21, 21, 21, 22, 22, 23];
+    const hot = ADDRESSES.map((a, i) => ({ a, w: i < 5 ? 4 : i < 10 ? 2 : 1 })), wsum = hot.reduce((s, x) => s + x.w, 0);
+    const pickAddr = () => { let r = rnd() * wsum; for (const x of hot) { if ((r -= x.w) <= 0) return x.a; } return hot[0].a; };
+    const out = [], day0 = new Date(); day0.setHours(0, 0, 0, 0);
+    for (let d = 63; d >= 0; d--) {
+      const day = new Date(day0.getTime() - d * 864e5), dow = day.getDay(), f = [1.15, 0.7, 0.75, 0.85, 0.95, 1.25, 1.35][dow];
+      let n = Math.round((34 + rnd() * 22) * f); if (d === 0) n = Math.round(n * .55);
+      while (n > 0) {
+        const k = Math.min(n, 1 + Math.floor(rnd() * 4)); n -= k;
+        const bi = Math.floor(rnd() * boys.length), b = boys[bi], h = hours[Math.floor(rnd() * hours.length)];
+        const leftAt = d === 0 ? Date.now() - Math.floor(rnd() * 10 * 3600e3) - 20 * 60e3 : day.getTime() + h * 3600e3 + Math.floor(rnd() * 3600e3);
+        if (leftAt > Date.now()) continue;
+        const km = +(2.5 + k * 2.1 + rnd() * 4).toFixed(1), dur = (10 + k * 6.5 + rnd() * 9) * skill[bi];
+        out.push({ boy: b.name, color: b.color, leftAt, backAt: Math.min(Date.now(), leftAt + dur * 60e3), km, fake: true,
+          stops: Array.from({ length: k }, () => { const a = pickAddr(); return { bairro: a.bairro, value: +(28 + rnd() * 95).toFixed(2), customer: CUSTOMERS[Math.floor(rnd() * CUSTOMERS.length)] }; }) });
+      }
+    }
+    return this._fake = out;
+  }
+  data() {
+    const all = this.isDemo() ? this.fake() : this.real(), now = Date.now(), d0 = new Date(); d0.setHours(0, 0, 0, 0);
+    const days = this.period === 'today' ? 1 : +this.period, from = d0.getTime() - (days - 1) * 864e5, prevFrom = from - days * 864e5;
+    return { days, from, cur: all.filter(r => r.leftAt >= from && r.leftAt <= now), prev: all.filter(r => r.leftAt >= prevFrom && r.leftAt < from) };
+  }
+  kpis(list) {
+    const stops = list.flatMap(r => r.stops), rev = stops.reduce((s, x) => s + (+x.value || 0), 0), done = list.filter(r => r.backAt);
+    return { pedidos: stops.length, fat: rev, ticket: stops.length ? rev / stops.length : 0, rotas: list.length, km: list.reduce((s, r) => s + (+r.km || 0), 0),
+      tempo: done.length ? done.reduce((s, r) => s + (r.backAt - r.leftAt), 0) / done.length / 60e3 : 0, porRota: list.length ? stops.length / list.length : 0 };
+  }
+  render() {
+    if (!this.open) return;
+    const { days, from, cur, prev } = this.data(), k = this.kpis(cur), kp = this.kpis(prev), cfg = this.app.store.config, demo = this.isDemo();
+    const fmt = (v, dec = 0) => (+v).toLocaleString('pt-BR', { maximumFractionDigits: dec, minimumFractionDigits: dec });
+    const delta = (a, b, inv) => { if (!b) return '<span class="kd faint">—</span>'; const p = (a - b) / b * 100, up = p >= 0, good = inv ? !up : up;
+      return `<span class="kd ${good ? 'good' : 'bad'}">${up ? '▲' : '▼'} ${fmt(Math.abs(p))}%</span>`; };
+    const prevLbl = this.period === 'today' ? 'vs ontem' : `vs ${days} dias anteriores`;
+    const tile = (lbl, val, d, sub) => `<div class="kt"><div class="kl">${lbl}</div><div class="kv num">${val}</div><div class="ks">${d}<span class="faint">${sub || prevLbl}</span></div></div>`;
+
+    // pedidos por dia (ou por hora, no "Hoje")
+    let series;
+    if (this.period === 'today') series = Array.from({ length: 14 }, (_, i) => { const h = (new Date().getHours() - 13 + i + 24) % 24, l = cur.filter(r => new Date(r.leftAt).getHours() === h); return { lbl: h + 'h', n: l.reduce((s, r) => s + r.stops.length, 0), v: l.reduce((s, r) => s + r.stops.reduce((a, x) => a + (+x.value || 0), 0), 0), t: `${h}h às ${h + 1}h` }; });
+    else series = Array.from({ length: days }, (_, i) => { const t0 = from + i * 864e5, l = cur.filter(r => r.leftAt >= t0 && r.leftAt < t0 + 864e5), dt = new Date(t0);
+      return { lbl: days > 10 ? (i % 3 === 0 || i === days - 1 ? dt.getDate() + '' : '') : ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'][dt.getDay()], n: l.reduce((s, r) => s + r.stops.length, 0), v: l.reduce((s, r) => s + r.stops.reduce((a, x) => a + (+x.value || 0), 0), 0), t: dt.toLocaleDateString('pt-BR', { weekday: 'short', day: '2-digit', month: '2-digit' }) }; });
+    const bars = (ser, h = 150) => { const mx = Math.max(1, ...ser.map(x => x.n)), top = ser.reduce((m, x, i) => x.n > ser[m].n ? i : m, 0);
+      const ticks = [0, .5, 1].map(f => Math.round(mx * f));
+      return `<div class="vb" style="--h:${h}px"><div class="vb-grid">${ticks.reverse().map(t => `<div><span class="num">${t}</span></div>`).join('')}</div>
+        <div class="vb-cols">${ser.map((x, i) => `<div class="vb-col" data-tip="<b>${x.t}</b><br>${x.n} pedido${x.n === 1 ? '' : 's'} · ${money(x.v)}"><div class="vb-bar ${i === top && x.n ? 'top' : ''}" style="height:${x.n / mx * 100}%">${i === top && x.n ? `<em class="num">${x.n}</em>` : ''}</div><span>${x.lbl}</span></div>`).join('')}</div></div>`; };
+
+    // por hora (no período)
+    const hrs = Array.from({ length: 14 }, (_, i) => { const h = 10 + i, l = cur.filter(r => new Date(r.leftAt).getHours() === h); return { lbl: (h % 2 ? '' : h + 'h'), n: l.reduce((s, r) => s + r.stops.length, 0), v: l.reduce((s, r) => s + r.stops.reduce((a, x) => a + (+x.value || 0), 0), 0), t: `${h}h às ${h + 1}h` }; });
+
+    // bairros
+    const bz = {}; cur.forEach(r => r.stops.forEach(x => { const b = x.bairro || '—'; (bz[b] ||= { n: 0, v: 0 }); bz[b].n++; bz[b].v += +x.value || 0; }));
+    const topB = Object.entries(bz).sort((a, b) => b[1].n - a[1].n).slice(0, 8), mxB = topB[0]?.[1].n || 1;
+
+    // motoboys
+    const mb = {}; cur.forEach(r => { const m = (mb[r.boy] ||= { color: r.color, rotas: 0, ent: 0, km: 0, t: 0, tn: 0, days: new Set() }); m.rotas++; m.ent += r.stops.length; m.km += +r.km || 0; m.days.add(new Date(r.leftAt).toDateString()); if (r.backAt) { m.t += r.backAt - r.leftAt; m.tn++; } });
+    const boys = Object.entries(mb).sort((a, b) => b[1].ent - a[1].ent), mxE = boys[0]?.[1].ent || 1;
+    const pay = m => m.days.size * (+cfg.payDaily || 0) + m.ent * (+cfg.payDelivery || 0) + m.km * (+cfg.payKm || 0);
+    const totPay = boys.reduce((s, [, m]) => s + pay(m), 0);
+
+    const per = [['today', 'Hoje'], ['7', '7 dias'], ['30', '30 dias']];
+    $('#dash').innerHTML = `
+      <div class="dash-head">
+        <div class="min-w-0"><div class="ptitle">Dashboard</div><div class="text-[11.5px] muted">${this.period === 'today' ? 'Hoje' : `Últimos ${days} dias`} · ${cur.length} rota${cur.length === 1 ? '' : 's'}${demo ? ' · <b style="color:var(--warn)">dados de exemplo</b>' : ''}</div></div>
+        <div class="flex-1"></div>
+        <div class="seg !w-auto !p-[3px] dash-per">${per.map(([k2, t]) => `<button data-a="dash-period" data-id="${k2}" class="${this.period === k2 ? 'active' : ''}">${t}</button>`).join('')}</div>
+        <button class="btn btn-soft btn-sm hide-sm" data-a="dash-demo" title="Alternar dados de exemplo">${demo ? 'Ver dados reais' : 'Ver exemplo'}</button>
+        <button class="btn btn-soft btn-sm" data-a="dash-csv" title="Baixar planilha (CSV)"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></svg><span class="hide-sm">Planilha</span></button>
+        <button class="icon-btn" data-a="dash-close" aria-label="Fechar">✕</button>
+      </div>
+      <div class="dash-body scroll">
+        ${!cur.length ? `<div class="empty !py-16">Sem rotas neste período ainda.<br><button class="btn btn-soft btn-sm mt-3" data-a="dash-demo">Ver com dados de exemplo</button></div>` : `
+        <div class="kgrid">
+          ${tile('Pedidos entregues', fmt(k.pedidos), delta(k.pedidos, kp.pedidos))}
+          ${tile('Faturamento', money(k.fat), delta(k.fat, kp.fat))}
+          ${tile('Ticket médio', money(k.ticket), delta(k.ticket, kp.ticket))}
+          ${tile('Rotas', fmt(k.rotas), '', `${fmt(k.porRota, 1)} pedidos por rota`)}
+          ${tile('Tempo médio de rota', fmt(k.tempo) + ' min', delta(k.tempo, kp.tempo, true))}
+          ${tile('Km rodados', fmt(k.km) + ' km', '', `a pagar: ${money(totPay)}`)}
+        </div>
+        <div class="dgrid">
+          <section class="dcard d-wide"><div class="dt">Pedidos ${this.period === 'today' ? 'por hora hoje' : 'por dia'}</div>${bars(series)}</section>
+          <section class="dcard"><div class="dt">Horário de pico</div><div class="ds">Pedidos por hora, somando o período</div>${bars(hrs, 120)}</section>
+          <section class="dcard"><div class="dt">Bairros que mais pedem</div><div class="hb">${topB.map(([b, x]) => `<div class="hb-row" data-tip="<b>${esc(b)}</b><br>${x.n} pedidos · ${money(x.v)}"><span class="hb-l truncate">${esc(b)}</span><div class="hb-t"><i style="width:${x.n / mxB * 100}%"></i></div><span class="hb-v num">${x.n}</span></div>`).join('')}</div></section>
+          <section class="dcard d-wide"><div class="dt">Motoboys</div><div class="ds">Entregas, desempenho e quanto pagar no período (regras da aba Valores)</div>
+            <div class="mtab"><div class="mrow mhead"><span>Motoboy</span><span>Entregas</span><span class="hide-sm">Rotas</span><span class="hide-sm">Km</span><span>Média/rota</span><span>A pagar</span></div>
+            ${boys.map(([n, m]) => `<div class="mrow"><span class="flex items-center gap-2 min-w-0"><span class="av !w-7 !h-7 !text-[10px]" style="--c:${m.color}">${initials(n)}</span><span class="truncate font-semibold">${esc(first(n))}</span></span>
+              <span><span class="num font-semibold">${m.ent}</span><div class="mbar1"><i style="width:${m.ent / mxE * 100}%;background:${m.color}"></i></div></span>
+              <span class="num hide-sm">${m.rotas}</span><span class="num hide-sm">${fmt(m.km)}</span><span class="num">${m.tn ? fmt(m.t / m.tn / 60e3) + ' min' : '—'}</span><span class="num font-semibold">${money(pay(m))}</span></div>`).join('')}
+            </div></section>
+        </div>`}
+      </div>`;
+  }
+  csv() {
+    const { cur } = this.data(), rows = [['data', 'hora_saida', 'hora_volta', 'motoboy', 'paradas', 'km', 'minutos', 'faturamento', 'bairros']];
+    cur.forEach(r => { const d = new Date(r.leftAt); rows.push([d.toLocaleDateString('pt-BR'), d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }), r.backAt ? new Date(r.backAt).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) : '',
+      r.boy, r.stops.length, String(r.km).replace('.', ','), r.backAt ? Math.round((r.backAt - r.leftAt) / 60e3) : '', r.stops.reduce((s, x) => s + (+x.value || 0), 0).toFixed(2).replace('.', ','), [...new Set(r.stops.map(x => x.bairro))].join(' / ')]); });
+    const blob = new Blob(['﻿' + rows.map(r => r.map(c => `"${String(c).replace(/"/g, '""')}"`).join(';')).join('\n')], { type: 'text/csv;charset=utf-8' });
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `rota-lanches-${this.period === 'today' ? 'hoje' : this.period + 'dias'}.csv`; a.click();
+    this.app.ui.toast('Planilha baixada');
+  }
+}
+
+/* =============================================================================
+ * Pedidos em massa por foto: tira foto dos tickets → a IA lê cada um (número,
+ * localizador, cliente, endereço, itens, valores, pagamento, troco) → confere a
+ * conta → localiza no mapa → você revisa e adiciona todos de uma vez.
+ * Sem login (modo demonstração) a leitura é simulada com dados de exemplo.
+ * ========================================================================== */
+class TicketReader {
+  constructor(app) { this.app = app; this.reset(true); }
+  reset(silent) { this.photos = []; this.items = []; this.errors = []; this.state = 'pick'; if (!silent) this.render(); }
+  get live() { return !!this.app.cloud?.store; }
+  open() { if (this.state === 'adding') return; if (this.state === 'done') this.reset(true); this.app.modal.show('<div id="tk"></div>'); $('#modalBox').classList.add('tk-wide'); this.render(); }
+  /** Reduz a foto (lado maior 1600 px, JPEG) antes de enviar: leitura mais rápida e barata */
+  async shrink(file) {
+    const bmp = await createImageBitmap(file), k = Math.min(1, 1600 / Math.max(bmp.width, bmp.height));
+    const c = document.createElement('canvas'); c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k);
+    c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height);
+    const url = c.toDataURL('image/jpeg', 0.82);
+    return { url, media_type: 'image/jpeg', data: url.split(',')[1], name: file.name };
+  }
+  async addFiles(files) {
+    const list = [...files].filter(f => /^image\//.test(f.type)).slice(0, 12 - this.photos.length);
+    for (const f of list) { try { this.photos.push(await this.shrink(f)); } catch (e) { this.app.ui.toast('Não consegui abrir ' + esc(f.name)); } }
+    this.render();
+  }
+  removePhoto(i) { this.photos.splice(i, 1); this.render(); }
+  toggle(i) { const it = this.items[i]; if (it) { it.on = !it.on; this.render(); } }
+  async read() {
+    if (!this.photos.length) return;
+    this.state = 'reading'; this.render();
+    try {
+      const res = this.live ? await this.app.cloud.readTickets(this.photos.map(p => ({ media_type: p.media_type, data: p.data }))) : await this.simulate();
+      this.items = (res.pedidos || []).map(p => ({ ...p, on: true, value: p.total ?? 0 }));
+      this.errors = res.erros || [];
+      this.state = 'review';
+    } catch (e) { this.errors = [{ foto: -1, erro: e.message }]; this.state = this.items.length ? 'review' : 'pick'; this.app.ui.toast('⚠️ ' + esc(e.message)); }
+    this.render();
+  }
+  /** Modo demonstração: inventa tickets parecidos com os reais para ver o fluxo */
+  async simulate() {
+    await new Promise(r => setTimeout(r, 900 + this.photos.length * 350));
+    const rnd = (a, b) => a + Math.random() * (b - a), pk = a => a[Math.floor(Math.random() * a.length)];
+    const plats = ['ifood', 'ifood', 'ifood', 'aiqfome', 'proprio', 'whatsapp'], pays = ['online', 'online', 'pix', 'dinheiro', 'credito', 'debito'];
+    const itensBase = [['X-Bacon', 32.9], ['X-Salada', 27.5], ['Cachorro-quente completo', 24.9], ['Batata frita G', 21], ['Refrigerante 2L', 14], ['Suco natural', 9.5], ['X-Tudo', 38.9]];
+    const pedidos = [];
+    this.photos.forEach((_, foto) => {
+      const n = Math.random() < .2 ? 2 : 1;
+      for (let k = 0; k < n; k++) {
+        const a = pk(ADDRESSES), plat = pk(plats), pay = plat === 'ifood' && Math.random() < .6 ? 'online' : pk(pays);
+        const itens = Array.from({ length: 1 + Math.floor(rnd(0, 3)) }, () => { const [nome, v] = pk(itensBase), q = Math.random() < .3 ? 2 : 1; return { qtd: q, nome, valor: +(v * q).toFixed(2) }; });
+        const sub = +itens.reduce((s, i) => s + i.valor, 0).toFixed(2), taxa = pk([0, 5, 6, 7.9]), desc = Math.random() < .2 ? 5 : 0, total = +(sub + taxa - desc).toFixed(2);
+        const lost = Math.random() < .12, dinheiro = pay === 'dinheiro', troco_para = dinheiro ? Math.ceil(total / 50) * 50 + (Math.random() < .5 ? 50 : 0) : null;
+        const p = { plataforma: plat, numero_pedido: String(Math.floor(rnd(1000, 9999))), localizador: plat === 'ifood' ? String(Math.floor(rnd(10000000, 99999999))) : null,
+          cliente: pk(CUSTOMERS), telefone: plat === 'ifood' ? '08007052020' : '4499' + Math.floor(rnd(1000000, 9999999)), rua: a.street.replace(/,\s*\d+$/, ''), numero: (a.street.match(/\d+$/) || [''])[0],
+          complemento: Math.random() < .3 ? 'Apto ' + Math.floor(rnd(11, 904)) : null, bairro: a.bairro, cidade: 'Maringá', cep: null, referencia: null, itens,
+          subtotal: sub, taxa_entrega: taxa, desconto: desc || null, total: Math.random() < .1 ? null : total, forma_pagamento: pay, pago_online: pay === 'online', troco_para,
+          observacoes: Math.random() < .2 ? 'sem cebola' : null, confianca: lost ? .62 : +rnd(.86, .99).toFixed(2), duvidas: lost ? ['número da casa borrado'] : [] };
+        const cobrar = !p.pago_online && pay !== 'pix' ? total : 0, troco = dinheiro ? +(troco_para - total).toFixed(2) : 0;
+        pedidos.push({ ...p, foto, endereco: `${p.rua} ${p.numero}, ${p.bairro}`, total, cobrar, troco, alerta: p.total == null ? 'total calculado (não estava legível)' : null,
+          lat: lost ? null : a.lat + rnd(-.0012, .0012), lng: lost ? null : a.lng + rnd(-.0012, .0012), endereco_mapa: lost ? null : `${p.rua}, ${p.numero}, ${p.bairro}` });
+      }
+    });
+    return { pedidos, erros: [] };
+  }
+  /** Soma do lote: o que importa para o caixa */
+  totals() {
+    const on = this.items.filter(i => i.on);
+    return { n: on.length, total: on.reduce((s, i) => s + (+i.value || 0), 0), taxas: on.reduce((s, i) => s + (+i.taxa_entrega || 0), 0),
+      cobrar: on.reduce((s, i) => s + (!i.pago_online && i.forma_pagamento !== 'pix' ? (+i.value || 0) : 0), 0),
+      troco: on.reduce((s, i) => s + (i.forma_pagamento === 'dinheiro' && i.troco_para ? Math.max(0, i.troco_para - (+i.value || 0)) : 0), 0),
+      semMapa: on.filter(i => i.lat == null).length, revisar: on.filter(i => i.alerta || (i.duvidas || []).length || i.confianca < .75).length };
+  }
+  async add() {
+    const on = this.items.filter(i => i.on); if (!on.length) return;
+    this.state = 'adding'; this.adding = true; this.render();
+    const st = this.app.store, live = this.live, uuid = () => crypto.randomUUID ? crypto.randomUUID() : 'tk' + Math.random().toString(36).slice(2);
+    let ok = 0, lost = 0;
+    for (const i of on) {
+      const pre = { ifood: 'IF', aiqfome: 'AQ', rappi: 'RP', '99food': '99', anotaai: 'AA', whatsapp: 'WA' }[i.plataforma] || 'PD';
+      const num = String(i.numero_pedido || '').replace(/\D/g, '');
+      const pay = i.pago_online ? 'online' : i.forma_pagamento, addr = [i.rua && i.numero ? `${i.rua}, ${i.numero}` : i.rua, i.complemento].filter(Boolean).join(' · ');
+      if (i.lat == null) {
+        const u = { id: uuid(), customer: i.cliente || 'Cliente', external_id: num || null, address: i.endereco || addr, value: +i.value || 0, phone: (i.telefone || '').replace(/\D/g, ''),
+          platform: i.plataforma, payment: pay, localizador: i.localizador };
+        if (live) await this.app.cloud.insertUnplaced(u); else this.app.addUnplaced(u);
+        lost++; continue;
+      }
+      const mk = d => live ? this.app.cloud.quiet(() => st.insertOrder(d)) : st.insertOrder(d);
+      const o = mk({ customer: i.cliente || 'Cliente', street: addr || i.endereco, bairro: i.bairro || '', lat: i.lat, lng: i.lng, value: +i.value || 0,
+        createdAt: this.app.clock.now, prepMs: 0, status: 'ready', readyAt: this.app.clock.now, phone: (i.telefone || '').replace(/\D/g, ''), payment: pay,
+        platform: i.plataforma, localizador: i.localizador || null, changeFor: i.troco_para || null, items: i.itens || null });
+      o.code = num ? `${pre}-${num}` : `${pre}-${Math.floor(1000 + Math.random() * 9000)}`; o.extId = num || o.code;
+      if (live) { o.id = uuid(); o.cloudId = o.id; this.app.cloud.pushOrder(o); }
+      ok++;
+    }
+    st.changed(); this.adding = false; this.state = 'done';
+    this.app.modal.close(); $('#modalBox').classList.remove('tk-wide');
+    this.app.ui.toast(`🧾 ${ok} pedido${ok === 1 ? '' : 's'} adicionado${ok === 1 ? '' : 's'} à fila${lost ? ` · ${lost} esperando você localizar o endereço` : ''}`);
+    this.app.ui.openPanel('orders', true);
+  }
+  render() {
+    const el = $('#tk'); if (!el) return;
+    const head = (t, sub) => this.app.modal.head(t, sub);
+    if (this.state === 'pick' || this.state === 'reading') {
+      const busy = this.state === 'reading';
+      el.innerHTML = `${head('Pedidos por foto', 'Tire foto dos tickets: a IA lê, confere a conta e localiza no mapa')}
+        ${!this.live ? '<div class="tk-demo">Modo demonstração: a leitura é <b>simulada</b> com dados de exemplo. Entre na loja (Perfil) para ler os tickets de verdade.</div>' : ''}
+        <div class="tk-photos">
+          ${this.photos.map((p, i) => `<div class="tk-ph"><img src="${p.url}" alt=""><span class="tk-n">${i + 1}</span>${busy ? '<i class="tk-scan"></i>' : `<button class="tk-x" data-a="tk-del" data-id="${i}" aria-label="Remover">✕</button>`}</div>`).join('')}
+          ${!busy && this.photos.length < 12 ? `<label class="tk-add"><input type="file" accept="image/*" capture="environment" hidden data-tk-file><span class="text-[22px]">📷</span><b>Tirar foto</b></label>
+            <label class="tk-add"><input type="file" accept="image/*" multiple hidden data-tk-file><span class="text-[22px]">🖼️</span><b>Galeria</b><small>várias de uma vez</small></label>` : ''}
+        </div>
+        <div class="text-[11.5px] muted mt-2">${this.photos.length}/12 fotos · dica: foto reta, com boa luz, ticket inteiro aparecendo. Uma foto pode ter mais de um ticket.</div>
+        ${this.errors.length ? `<div class="tk-err">${this.errors.map(e => esc(e.erro)).join('<br>')}</div>` : ''}
+        <button class="btn btn-red w-full mt-4 !h-11" data-a="tk-read" ${this.photos.length && !busy ? '' : 'disabled'}>${busy ? `<span class="tk-spin"></span>Lendo ${this.photos.length} foto${this.photos.length > 1 ? 's' : ''}…` : `Ler ${this.photos.length || ''} ticket${this.photos.length === 1 ? '' : 's'}`}</button>`;
+      el.querySelectorAll('[data-tk-file]').forEach(inp => inp.onchange = e => { this.addFiles(e.target.files); e.target.value = ''; });
+      return;
+    }
+    if (this.state === 'adding') { el.innerHTML = `<div class="text-center py-10"><span class="tk-spin !border-[var(--red)] !border-t-transparent"></span><div class="font-semibold mt-3">Adicionando pedidos…</div></div>`; return; }
+    const t = this.totals(), P = { ifood: 'iFood', aiqfome: 'Aiqfome', rappi: 'Rappi', '99food': '99Food', anotaai: 'Anota Aí', whatsapp: 'WhatsApp', proprio: 'Próprio', outro: 'Outro' };
+    const payLbl = i => i.pago_online ? 'Pago online' : ({ pix: 'Pix', dinheiro: 'Dinheiro', credito: 'Crédito', debito: 'Débito', vale: 'Vale', outro: 'Outro', online: 'Pago online' }[i.forma_pagamento] || i.forma_pagamento);
+    el.innerHTML = `${head(`${this.items.length} pedido${this.items.length === 1 ? '' : 's'} lido${this.items.length === 1 ? '' : 's'}`, `de ${this.photos.length} foto${this.photos.length === 1 ? '' : 's'} · confira e adicione`)}
+      <div class="tk-sum">
+        <div><span>Pedidos</span><b class="num">${t.n}</b></div>
+        <div><span>Total</span><b class="num">${money(t.total)}</b></div>
+        <div><span>Cobrar na entrega</span><b class="num">${money(t.cobrar)}</b></div>
+        <div><span>Troco a levar</span><b class="num">${money(t.troco)}</b></div>
+      </div>
+      ${t.semMapa || t.revisar || this.errors.length ? `<div class="tk-warn">${[t.revisar ? `⚠ ${t.revisar} para conferir (marcados em amarelo)` : '', t.semMapa ? `📍 ${t.semMapa} sem local no mapa — entram em "Localizar"` : '', ...this.errors.map(e => `Foto ${e.foto + 1}: ${esc(e.erro)}`)].filter(Boolean).join('<br>')}</div>` : ''}
+      <div class="tk-list">${this.items.map((i, k) => {
+        const warn = i.alerta || (i.duvidas || []).length || i.confianca < .75;
+        return `<div class="tk-it ${i.on ? '' : 'off'} ${warn ? 'warn' : ''}">
+          <button class="tk-chk ${i.on ? 'on' : ''}" data-a="tk-toggle" data-id="${k}" aria-label="Incluir">${i.on ? '✓' : ''}</button>
+          <div class="min-w-0 flex-1">
+            <div class="flex items-center gap-1.5 flex-wrap text-[11px]"><span class="tk-plat tk-${i.plataforma}">${P[i.plataforma] || i.plataforma}</span>${i.numero_pedido ? `<b class="num">#${esc(String(i.numero_pedido).replace(/^#/, ''))}</b>` : ''}${i.localizador ? locChip(i.localizador, true) : ''}<span class="faint">foto ${i.foto + 1}</span></div>
+            <input class="tk-in font-semibold" data-tk="${k}" data-f="cliente" value="${esc(i.cliente || '')}" placeholder="Cliente">
+            <div class="flex items-center gap-1 text-[11.5px]">${i.lat != null ? '<span title="Localizado no mapa" style="color:var(--ok)">📍</span>' : '<span title="Sem local no mapa">⚠️</span>'}<input class="tk-in flex-1 muted" data-tk="${k}" data-f="endereco" value="${esc(i.endereco || '')}" placeholder="Endereço"></div>
+            ${(i.itens || []).length ? `<div class="text-[11px] faint truncate">${i.itens.map(x => `${x.qtd}× ${esc(x.nome)}`).join(' · ')}</div>` : ''}
+            ${warn ? `<div class="text-[11px]" style="color:var(--warn)">${[i.alerta, ...(i.duvidas || [])].filter(Boolean).map(esc).join(' · ') || 'leitura incerta — confira'}</div>` : ''}
+          </div>
+          <div class="text-right shrink-0">
+            <div class="flex items-center justify-end gap-1"><span class="faint text-[11px]">R$</span><input class="tk-in tk-val num" inputmode="decimal" data-tk="${k}" data-f="value" value="${(+i.value || 0).toFixed(2).replace('.', ',')}"></div>
+            <div class="text-[11px] ${i.pago_online || i.forma_pagamento === 'pix' ? 'muted' : ''}" style="${i.pago_online || i.forma_pagamento === 'pix' ? '' : 'color:var(--warn);font-weight:700'}">${payLbl(i)}${!i.pago_online && i.forma_pagamento !== 'pix' ? ' · cobrar' : ''}</div>
+            ${i.forma_pagamento === 'dinheiro' && i.troco_para ? `<div class="text-[10.5px] muted num">troco p/ ${money(i.troco_para)} → ${money(Math.max(0, i.troco_para - (+i.value || 0)))}</div>` : ''}
+            ${i.taxa_entrega ? `<div class="text-[10.5px] faint num">taxa ${money(i.taxa_entrega)}</div>` : ''}
+          </div>
+        </div>`; }).join('') || '<div class="empty">Nenhum ticket legível nas fotos.</div>'}</div>
+      <div class="grid grid-cols-[auto_1fr] gap-2 mt-3">
+        <button class="btn btn-soft !h-11" data-a="tk-again">Novas fotos</button>
+        <button class="btn btn-red !h-11" data-a="tk-add" ${t.n ? '' : 'disabled'}>Adicionar ${t.n} pedido${t.n === 1 ? '' : 's'} · ${money(t.total)}</button>
+      </div>`;
+    el.querySelectorAll('[data-tk]').forEach(inp => inp.oninput = e => {
+      const it = this.items[+e.target.dataset.tk], f = e.target.dataset.f;
+      if (f === 'value') { it.value = +String(e.target.value).replace(/[^\d,.]/g, '').replace(/\.(?=\d{3})/g, '').replace(',', '.') || 0; clearTimeout(this._t); this._t = setTimeout(() => this.render(), 700); }
+      else it[f] = e.target.value;
+    });
+  }
+}
+
+/** Localizador inteiro + botão Copiar. mini = versão compacta para listas */
+function locChip(loc, mini) {
+  const full = String(loc).replace(/\s+/g, '');
+  const icon = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="12" height="12" rx="2.5"/><path d="M5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1"/></svg>';
+  return mini
+    ? `<button class="loc-chip mini" data-copy="${esc(full)}" title="Copiar localizador ${esc(full)}"><span class="num">${esc(full)}</span>${icon}</button>`
+    : `<div class="loc-row"><span class="loc-lbl">Localizador</span><span class="loc-num num">${esc(full)}</span><button class="loc-chip" data-copy="${esc(full)}" title="Copiar localizador">${icon}Copiar</button></div>`;
+}
+document.addEventListener('click', async e => {
+  const b = e.target.closest?.('[data-copy]'); if (!b) return;
+  e.preventDefault(); e.stopPropagation();
+  const txt = b.dataset.copy;
+  let ok = false;
+  try { await navigator.clipboard.writeText(txt); ok = true; }
+  catch (err) { const t = document.createElement('textarea'); t.value = txt; t.style.position = 'fixed'; t.style.opacity = '0'; document.body.appendChild(t); t.select(); try { ok = document.execCommand('copy'); } catch (e2) { } t.remove(); }
+  if (ok) { b.classList.add('copied'); setTimeout(() => b.classList.remove('copied'), 1400); window.app?.ui.toast(`📋 Localizador <b class="num">${esc(txt)}</b> copiado`); }
+  else prompt('Copie o localizador:', txt);
+}, true);
+
 /** Troca dois motoboys de raio (quadro do painel e etiquetas no mapa) */
 function swapSectorBoys(app, a, b) {
   const st = app.store, ord = st.config.sectorOrder, i = ord.indexOf(a), j = ord.indexOf(b);
@@ -1992,6 +2617,9 @@ class App {
     this.modal = new Modal(this);
     this.planner = new Planner(this);
     this.planner.bind();
+    this.unplaced = [];
+    this.dash = new Dashboard(this);
+    this.tickets = new TicketReader(this);
   }
   /** Define o local fixo da loja */
   setStore(lat, lng, name) {
@@ -2021,6 +2649,36 @@ class App {
     });
   }
   setAuto(on) { clearTimeout(this.autoT); const loop = () => { this.autoT = setTimeout(() => { this.newOrder(); loop(); }, rand(3000, 5000)); }; if (on) loop(); }
+  /** Girar os raios direto no mapa: alça na borda do círculo que gira a divisão */
+  rotateMode(on) {
+    const map = this.map.map, st = this.store, c = st.config;
+    if (this._rot) { this._rot.layer.remove(); this._rot.bar.remove(); this._rot = null; if (!on) { st.save(); this.ui.toast('Divisão dos raios salva'); return; } }
+    if (!on) return;
+    if (c.zoneMode === 'free') return this.ui.toast('Girar funciona na divisão automática (Raios → Automático)');
+    const N = Math.max(1, c.sectorOrder.length); if (N < 2) return this.ui.toast('Com um motoboy só, o raio é a área toda');
+    const span = 360 / N, R = c.radiusKm * 1.04, rad = Math.PI / 180;
+    const bearing = ll => { const dx = (ll.lng - STORE.lng) * Math.cos(STORE.lat * rad), dy = ll.lat - STORE.lat; return (Math.atan2(dx, dy) / rad + 360) % 360; };
+    const start = Geo.dest(STORE, c.sectorRotate, R);
+    const layer = L.layerGroup().addTo(map);
+    const guide = L.polyline([[STORE.lat, STORE.lng], [start.lat, start.lng]], { color: '#c8102e', weight: 3, dashArray: '6 7', opacity: .9 }).addTo(layer);
+    L.circle([STORE.lat, STORE.lng], { radius: R * 1000, color: '#c8102e', weight: 2, dashArray: '2 8', fill: false, interactive: false }).addTo(layer);
+    const knob = L.marker([start.lat, start.lng], { draggable: true, zIndexOffset: 3000, autoPan: false,
+      icon: L.divIcon({ className: '', iconSize: [52, 52], iconAnchor: [26, 26], html: '<div class="rot-knob"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-3-6.7L21 8M21 3v5h-5"/></svg></div>' }) }).addTo(layer);
+    const bar = document.createElement('div'); bar.className = 'rot-bar glass';
+    const label = () => `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" style="color:var(--red)"><path d="M21 12a9 9 0 1 1-3-6.7L21 8M21 3v5h-5"/></svg>
+      <div class="leading-tight"><div class="font-semibold">Girar raios <span class="num muted">${c.sectorRotate}°</span></div><div class="text-[11px] muted">Arraste a bolinha vermelha em volta da loja</div></div>
+      <button class="btn btn-red btn-sm" data-a="rotate-done">Pronto</button>`;
+    bar.innerHTML = label(); document.body.appendChild(bar);
+    let raf = 0;
+    knob.on('drag', () => {
+      const ll = knob.getLatLng(), b = bearing(ll), r = Math.round(((b % span) + span) % span);
+      guide.setLatLngs([[STORE.lat, STORE.lng], [ll.lat, ll.lng]]);
+      if (r !== c.sectorRotate) { c.sectorRotate = r; cancelAnimationFrame(raf); raf = requestAnimationFrame(() => { st.changed(); bar.innerHTML = label(); }); }
+    });
+    knob.on('dragend', () => { const ll = knob.getLatLng(), p = Geo.dest(STORE, bearing(ll), R); knob.setLatLng([p.lat, p.lng]); guide.setLatLngs([[STORE.lat, STORE.lng], [p.lat, p.lng]]); });
+    this._rot = { layer, bar };
+    navigator.vibrate?.(18);
+  }
   addBoy(d) {
     const used = new Set(this.store.boys.map(b => b.color));
     return this.store.insertBoy({ name: d.name, moto: d.moto || '', phone: d.phone || '', color: d.color || COLORS.find(c => !used.has(c)) || pick(COLORS), paint: d.paint || d.zone || null, zoneName: d.zoneName || '' });
@@ -2041,7 +2699,18 @@ class App {
     if (t - (this.lastTick || 0) > 250) { this.lastTick = t; this.ui.tick(); }
     requestAnimationFrame(this.loop);
   };
+  /** Pedido cujo endereço o mapa não achou: fica esperando você localizar */
+  addUnplaced(u) { if (!this.unplaced.some(x => x.id === u.id)) { this.unplaced.push(u); this.store.changed(); } }
+  placeUnplaced(u, sel) {
+    this.unplaced = this.unplaced.filter(x => x.id !== u.id);
+    if (u.cloud && this.cloud?.store) return this.cloud.fixAddress(u, sel);
+    const o = this.store.insertOrder({ customer: u.customer || 'Cliente', street: sel.street, bairro: sel.bairro || '', lat: sel.lat, lng: sel.lng, value: u.value || 0,
+      createdAt: this.clock.now, prepMs: 0, status: 'ready', readyAt: this.clock.now, phone: u.phone, platform: u.platform });
+    if (u.external_id) o.code = 'IF-' + u.external_id;
+    this.store.changed(); this.ui.toast(`📍 Endereço de <b>${esc(u.customer || 'cliente')}</b> localizado — pedido na fila`);
+  }
   start() {
+    this.addUnplaced({ id: 'demo-u1', customer: 'Rafaela Souza', external_id: '4890', address: 'R. das Acácias 77 fundos, Jd. Sem Nome', value: 58.9, platform: 'ifood', demo: true });
     if (this.saved?.boys?.length) this.saved.boys.forEach(b => this.addBoy(b));
     else DEFAULT_BOYS.forEach(([name, moto], i) => this.addBoy({ name, moto, color: COLORS[i] }));
     const at = s => ADDRESSES.find(a => a.street.includes(s));
@@ -2227,6 +2896,7 @@ window.ZR_CONFIG = {
         if (!firstTime) { st.boys = []; (cs.data || []).forEach(c => this.boyFromRow(c)); }
 
         // pedidos ativos
+        this.app.unplaced = [];
         st.orders = st.orders.filter(o => o.status === 'delivered' && o.fromCloud);
         (os.data || []).forEach(r => this.orderFromRow(r));
 
@@ -2269,14 +2939,19 @@ window.ZR_CONFIG = {
     orderFromRow(r) {
       const st = this.app.store;
       if (st.order(r.id)) return st.order(r.id);
-      if (r.lat == null) { if (!this.booting) this.app.ui.toast(`⚠️ Pedido ${H(r.external_id || '')} sem endereço reconhecido: <b>${H(r.address_raw || '—')}</b>`); return null; }
+      if (r.lat == null) {
+        this.app.addUnplaced({ id: r.id, cloud: true, customer: r.customer, external_id: r.external_id, address: r.address_raw, value: +r.total || 0, phone: r.phone, platform: r.platform });
+        if (!this.booting && !this.app.tickets?.adding) this.app.ui.toast(`⚠️ Endereço não encontrado: <b>${H(r.address_raw || '—')}</b> — toque em Localizar na aba Pedidos`);
+        return null;
+      }
+      this.app.unplaced = this.app.unplaced.filter(x => x.id !== r.id);
       const parts = String(r.address_norm || r.address_raw || '').split(',').map(x => x.trim());
       const street = parts[1] && /^\d/.test(parts[1]) ? `${parts[0]}, ${parts[1]}` : parts[0];
       const bairro = (parts.slice(parts[1] && /^\d/.test(parts[1]) ? 2 : 1).join(', ').replace(/,?\s*Maring[aá].*$/i, '').trim()) || (r.platform === 'ifood' ? 'iFood' : '');
       return this.quiet(() => {
         const o = st.insertOrder({ customer: r.customer || 'Cliente', street, bairro, lat: r.lat, lng: r.lng, value: +r.total || 0,
           createdAt: Date.parse(r.created_at), prepMs: 0, status: 'ready', readyAt: Date.parse(r.ready_at || r.created_at),
-          phone: r.phone, payment: r.payment, platform: r.platform, fromCloud: true });
+          phone: r.phone, payment: r.payment, platform: r.platform, localizador: r.localizador, fromCloud: true });
         o.id = r.id; o.cloudId = r.id;
         o.code = r.external_id ? (/^[A-Z]{2}-/.test(r.external_id) ? r.external_id : `${r.platform === 'ifood' ? 'IF' : (r.platform || 'PD').slice(0, 2).toUpperCase()}-${r.external_id}`) : o.code;
         return o;
@@ -2361,6 +3036,14 @@ window.ZR_CONFIG = {
 
     onBatchUpdate(bt, old) {
       const app = this.app, st = app.store;
+      // motoboy tocou "Entreguei" numa parada
+      const was = new Set((old?.stops || []).filter(x => x.delivered_at).map(x => x.seq));
+      (bt.stops || []).filter(x => x.delivered_at && !was.has(x.seq)).forEach(x => {
+        const o = x.order_id && st.order(x.order_id), b = st.boy(bt.courier_id);
+        if (o && o.status === 'route') this.quiet(() => app.dispatcher.delivered(o));
+        const n = bt.stops.length, d = bt.stops.filter(y => y.delivered_at).length;
+        app.ui.toast(`<span class="dot" style="--c:${b?.color || '#16a34a'}"></span>✓ ${H(b ? b.name.split(' ')[0] : 'Motoboy')} entregou <b>${H(x.label || 'pedido')}</b> <span class="muted">(${d}/${n})</span>`);
+      });
       if (bt.status === 'RETURNED' && old?.status !== 'RETURNED') {
         const b = st.boys.find(x => x.route?.batchId === bt.id) || st.boy(bt.courier_id);
         if (b?.route && (b.route.batchId === bt.id || !b.route.batchId)) {
@@ -2390,17 +3073,38 @@ window.ZR_CONFIG = {
       this.pushed.config = J(pc);
       await sb.from('stores').update({ panel_config: pc, lat: STORE.lat, lng: STORE.lng, name: STORE.name || this.store.name, radius_km: st.config.radiusKm, max_bag: st.config.capacity, max_sla_min: st.config.slaMin }).eq('id', this.store.id);
     }
+    async fixAddress(u, sel) {
+      const addr = `${sel.street}${sel.bairro ? ', ' + sel.bairro : ''}`;
+      const { error } = await sb.from('orders').update({ lat: sel.lat, lng: sel.lng, address_norm: addr, needs_review: false, geo_source: 'manual' }).eq('id', u.id);
+      if (error) { this.app.addUnplaced(u); return this.app.ui.toast('Não foi possível salvar: ' + H(error.message)); }
+      this.orderFromRow({ id: u.id, customer: u.customer, external_id: u.external_id, platform: u.platform, phone: u.phone, total: u.value, lat: sel.lat, lng: sel.lng, address_norm: addr, created_at: new Date().toISOString() });
+      this.app.ui.toast(`📍 Endereço de <b>${H(u.customer || 'cliente')}</b> salvo — pedido na fila em todos os aparelhos`);
+    }
+    async insertUnplaced(u) {
+      const { error } = await sb.from('orders').insert({ id: u.id, store_id: this.store.id, external_id: u.external_id || null, platform: u.platform || 'proprio', customer: u.customer,
+        address_raw: u.address, phone: u.phone || null, payment: u.payment || null, total: u.value || null, localizador: u.localizador || null, status: 'READY', needs_review: true });
+      if (error) { this.app.addUnplaced({ ...u, cloud: false }); this.app.ui.toast('Pedido sem endereço ficou só neste aparelho: ' + H(error.message)); }
+    }
+    /** Lê fotos de tickets com a IA (função ler-tickets no servidor) */
+    async readTickets(images) {
+      const { data } = await sb.auth.getSession();
+      const r = await fetch(`${CFG.url}/functions/v1/ler-tickets`, { method: 'POST',
+        headers: { 'Content-Type': 'application/json', apikey: CFG.anon, Authorization: `Bearer ${data.session?.access_token || CFG.anon}` }, body: JSON.stringify({ images }) });
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(j.error || j.message || `erro ${r.status}`);
+      return j;
+    }
     async pushOrder(o) {
-      const { error } = await sb.from('orders').insert({ id: o.id, store_id: this.store.id, external_id: o.code, platform: 'proprio', customer: o.customer,
+      const { error } = await sb.from('orders').insert({ id: o.id, store_id: this.store.id, external_id: o.extId || o.code, platform: o.platform || 'proprio', customer: o.customer, localizador: o.localizador || null, items: o.items || null, change_for: o.changeFor || null,
         address_raw: `${o.street}${o.bairro ? ', ' + o.bairro : ''}`, address_norm: `${o.street}${o.bairro ? ', ' + o.bairro : ''}`, lat: o.lat, lng: o.lng,
-        total: o.value, phone: o.phone || null, status: 'READY', geo_source: 'manual' });
+        total: o.value, phone: o.phone || null, payment: o.payment || null, status: 'READY', geo_source: 'manual' });
       if (error) this.app.ui.toast('Pedido não salvo no servidor: ' + H(error.message));
     }
 
     async dispatch(b, seq, by) {
       const route = b.route; if (!route) return;
       await this.pushBoy(b);
-      const stops = seq.map((o, i) => ({ order_id: /^[0-9a-f-]{36}$/.test(o.id) ? o.id : null, seq: i + 1, lat: o.lat, lng: o.lng, label: o.customer, external_id: o.code,
+      const stops = seq.map((o, i) => ({ order_id: /^[0-9a-f-]{36}$/.test(o.id) ? o.id : null, seq: i + 1, lat: o.lat, lng: o.lng, label: o.customer, external_id: o.code, localizador: o.localizador || null, change_for: o.changeFor || null,
         address: `${o.street}${o.bairro ? ', ' + o.bairro : ''}`, phone: o.phone || null, payment: o.payment || null, total: o.value || null }));
       const ll = p => `${p.lat.toFixed(6)},${p.lng.toFixed(6)}`, home = { lat: STORE.lat, lng: STORE.lng }, pts = [...stops, home], maps = [];
       for (let i = 0, from = home; i < pts.length; i += 10) {
